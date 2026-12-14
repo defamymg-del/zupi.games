@@ -1471,7 +1471,14 @@ async function boot() {
   } catch (e) {
     $('loading').style.display = 'none';
     $('fatal').hidden = false;
-    $('fatal').textContent = 'Horizon no puede iniciarse en este navegador. ' + e.message;
+    const panel = $('fatal');
+    if (/webgl|context/i.test(e.message)) {
+      el('h2', 'Horizon necesita WebGL 2', panel);
+      el('p', 'Este navegador no ha podido iniciar los gráficos 3D. Prueba con la aceleración gráfica activada o con otro navegador compatible.', panel);
+      button('Reintentar', panel, () => location.reload(), true);
+    } else {
+      panel.textContent = 'Horizon no puede iniciarse en este navegador. ' + e.message;
+    }
     console.error(e);
   }
 }
