@@ -1,3 +1,5 @@
+import { studio } from './studio.js';
+import { rearView } from './cockpit.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -10,7 +12,7 @@ import { vehicle } from './car.js';
 import { environment } from './environment.js';
 import { tyreEffects } from './trails.js';
 import { Sound } from './sound.js';
-import { load, save } from './save.js';
+import { load, save, mergeProgress, restoreProgress } from './save.js';
 const $ = (id) => document.getElementById(id);
 let renderer,
   world,
@@ -53,7 +55,11 @@ const quality = {
   cinema: { ratio: 2, shadow: true, far: 2200, traffic: 10 },
 };
 const traffic = [];
-let trails;
+const rearCamera = rearView();
+let repaintStudio = true;
+let trails,
+  showroom,
+  garageAngle = -2.24;
 function toast(message) {
   $('toast').textContent = message;
   $('toast').classList.add('on');
@@ -68,10 +74,19 @@ function persist() {
   return ok;
 }
 function updatePaint() {
+  repaintStudio = true;
+  const style = data.custom?.[c.spec.id] || {};
+  const finish = style.finish ?? data.finish;
+  model.kit.vinyl.visible = style.vinyl ?? true;
+  model.kit.wing.visible = c.spec.id !== 'bruma' && (style.wing ?? true);
+  model.kit.ink.color.set(style.stripe || '#161b22');
+  model.rims.color.set(style.rims || '#bbc1c9');
+  model.setPlate(style.plate || 'ZUPI');
+  model.caliper.color.set(style.caliper || '#eb3b19');
   model.paint.color.set(data.paints[c.spec.id] || c.spec.color);
-  model.paint.clearcoat = data.finish === 'matte' ? 0.08 : 1;
-  model.paint.roughness = data.finish === 'matte' ? 0.78 : data.finish === 'gloss' ? 0.12 : 0.185;
-  model.paint.metalness = data.finish === 'metal' ? 0.63 : 0.13;
+  model.paint.clearcoat = finish === 'matte' ? 0.08 : 1;
+  model.paint.roughness = finish === 'matte' ? 0.78 : finish === 'gloss' ? 0.12 : 0.185;
+  model.paint.metalness = finish === 'metal' ? 0.63 : 0.13;
 }
 function applyQuality() {
   const q = quality[data.settings.quality] || quality.medium;
@@ -83,6 +98,7 @@ function applyQuality() {
   world.asphalt.needsUpdate = true;
 }
 function resize() {
+  repaintStudio = true;
   const w = innerWidth,
     h = innerHeight;
   const q = quality[data.settings.quality] || quality.medium;
@@ -146,6 +162,7 @@ function changeCar(id) {
   c.km = prev.km;
   model = vehicle(spec, data.paints[id] || spec.color);
   world.scene.add(model.root);
+  previous = { ...c };
   data.selected = id;
   updatePaint();
   persist();
@@ -300,7 +317,7 @@ function positionCamera(dt) {
   const f = new T.Vector3(-Math.sin(c.yaw), 0, -Math.cos(c.yaw)),
     right = new T.Vector3(Math.cos(c.yaw), 0, -Math.sin(c.yaw)),
     base = new T.Vector3(c.x, c.y, c.z);
-  if (mode === 'photo' || (mode === 'menu' && tab === 'garage')) {
+  if (mode === 'photo') {
     cameraSnap = true;
     orbit.enabled = true;
     orbit.target.copy(base).add(new T.Vector3(0, -0.03, 0));
@@ -521,6 +538,7 @@ function hideHUD(on) {
     $(id).style.visibility = on ? 'hidden' : '';
 }
 function exportSave() {
+  data.distance = Math.max(data.distance, c.km);
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
     a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -601,10 +619,24 @@ function renderPanel() {
     }
   }
   if (tab === 'garage') {
-    camera.position.set(c.x + 6, c.y + 2.1, c.z + 6);
-    orbit.target.set(c.x, c.y, c.z);
-    el('h2', 'Tu colección', p);
-    const cards = el('div', null, p, 'cards');
+    const title = el('div', null, p, 'studioTitle');
+    el('h2', c.spec.name, title);
+    el('span', data.credits + ' CR', title);
+    el('small', c.spec.desc + '  ·  ' + c.spec.power + ' kW  /  ' + c.spec.mass + ' kg', p, 'spec');
+    const view = el('label', 'Girar cámara', p, 'setting');
+    const dial = el('input', null, view);
+    dial.type = 'range';
+    dial.min = -180;
+    dial.max = 180;
+    dial.step = 1;
+    dial.value = Math.round((garageAngle * 180) / Math.PI);
+    dial.oninput = () => {
+      garageAngle = (Number(dial.value) * Math.PI) / 180;
+      repaintStudio = true;
+    };
+    const collection = el('details', null, p);
+    el('summary', 'Colección y concesionario', collection);
+    const cards = el('div', null, collection, 'cards');
     for (const spec of cars) {
       const card = el('div', null, cards, 'card');
       el('h3', spec.name, card);
@@ -618,6 +650,7 @@ function renderPanel() {
         );
       b.disabled = c.spec.id === spec.id || (!owned && data.credits < spec.price);
     }
+    const style = data.custom[c.spec.id] || {};
     const paintRow = el('label', 'Pintura', p, 'setting'),
       color = el('input', null, paintRow);
     color.type = 'color';
@@ -637,12 +670,55 @@ function renderPanel() {
       let o = el('option', n, finish);
       o.value = v;
     }
-    finish.value = data.finish;
+    finish.value = style.finish ?? data.finish;
     finish.onchange = () => {
-      data.finish = finish.value;
+      data.custom[c.spec.id] = style;
+      style.finish = finish.value;
       updatePaint();
       persist();
     };
+    for (let [key, label, value] of [
+      ['vinyl', 'Dorsal y franjas', true],
+      ['stripe', 'Color de franjas', '#161b22'],
+      ['rims', 'Llantas', '#bbc1c9'],
+      ['caliper', 'Pinzas de freno', '#eb3b19'],
+      ['wing', 'Alerón de carbono', true],
+    ]) {
+      if (key === 'wing' && c.spec.id === 'bruma') continue;
+      const row = el('label', label, p, 'setting'),
+        control = el('input', null, row);
+      const toggle = typeof value === 'boolean';
+      control.type = toggle ? 'checkbox' : 'color';
+      control.dataset.part = key;
+      control[toggle ? 'checked' : 'value'] = style[key] ?? value;
+      if (key === 'stripe') control.disabled = style.vinyl === false;
+      control.oninput = () => {
+        data.custom[c.spec.id] = style;
+        style[key] = toggle ? control.checked : control.value;
+        if (key === 'vinyl') p.querySelector('[data-part=stripe]').disabled = !control.checked;
+        updatePaint();
+      };
+      control.onchange = persist;
+    }
+    const plateRow = el('label', 'Matrícula', p, 'setting');
+    const plate = el('input', null, plateRow);
+    plate.type = 'text';
+    plate.maxLength = 8;
+    plate.autocomplete = 'off';
+    plate.placeholder = 'ZUPI';
+    plate.value = style.plate || '';
+    plate.oninput = () => {
+      plate.value = plate.value
+        .toUpperCase()
+        .replace(/[^A-Z0-9 -]/g, '')
+        .slice(0, 8);
+      data.custom[c.spec.id] = style;
+      style.plate = plate.value.trim();
+      updatePaint();
+    };
+    plate.onchange = persist;
+    const tuning = el('details', null, p);
+    el('summary', 'Mejoras mecánicas', tuning);
     const upgrades = data.upgrades[c.spec.id] || {};
     for (const [key, name] of [
       ['engine', 'Potencia'],
@@ -650,7 +726,7 @@ function renderPanel() {
       ['brakes', 'Frenos'],
     ]) {
       const level = upgrades[key] || 0,
-        row = el('div', name + ' · Nivel ' + level + '/3', p, 'setting'),
+        row = el('div', name + ' · Nivel ' + level + '/3', tuning, 'setting'),
         cost = 700 * (level + 1);
       let b = button(level >= 3 ? 'Máximo' : cost + ' CR', row, () => {
         if (data.credits < cost || level >= 3) return;
@@ -662,7 +738,9 @@ function renderPanel() {
       });
       b.disabled = level >= 3 || data.credits < cost;
     }
-    button('Ver coche en 3D', p, photoMode);
+    const exits = el('div', null, p, 'actions');
+    button('Conducir', exits, closeMenu, true);
+    button('Foto en carretera', exits, photoMode);
   }
   if (tab === 'settings') {
     el('h2', 'A tu medida', p);
@@ -713,6 +791,67 @@ function renderPanel() {
     }
     const actions = el('div', null, p, 'actions');
     button('Exportar progreso', actions, exportSave);
+    const file = el('input', null, actions);
+    file.type = 'file';
+    file.accept = 'application/json,.json';
+    file.hidden = true;
+    const restore = button('Importar progreso', actions, () => file.click());
+    restore.disabled = !!race;
+    const report = el(
+      'p',
+      race
+        ? 'Termina la carrera antes de importar.'
+        : 'Al importar se conservan los coches y las mejores marcas de ambas partidas. Se mantiene el saldo más alto.',
+      p,
+    );
+    report.setAttribute('role', 'status');
+    file.onchange = async () => {
+      const backup = file.files[0];
+      file.value = '';
+      if (!backup) return;
+      try {
+        if (backup.size > 131072) throw Error();
+        const raw = await backup.text();
+        if (!report.isConnected || race || mode !== 'menu') return;
+        const next = mergeProgress(
+          { ...data, distance: Math.max(data.distance, c.km) },
+          raw,
+          cars.map((x) => x.id),
+          events.map((x) => x.id),
+          POI.map((x) => x.id),
+        );
+        report.replaceChildren();
+        el(
+          'span',
+          'Tras combinar · ' +
+            next.owned.length +
+            ' coches · ' +
+            next.credits +
+            ' CR · ' +
+            next.distance.toFixed(2) +
+            ' km ',
+          report,
+        );
+        const confirm = button(
+          'Combinar partidas',
+          report,
+          () => {
+            if (!restoreProgress(next)) {
+              report.textContent = 'No se pudo guardar la copia. La partida actual sigue intacta.';
+              return;
+            }
+            data = next;
+            c.km = next.distance;
+            changeCar(next.selected);
+            $('saveStatus').textContent = 'Progreso combinado en este navegador.';
+          },
+          true,
+        );
+        confirm.dataset.action = 'import';
+      } catch {
+        report.textContent = 'Archivo incompatible. Selecciona una copia JSON exportada desde Piloto.';
+      }
+    };
     button('Reparar vehículo · gratis', actions, () => {
       c.damage = 0;
       toast('Vehículo reparado');
@@ -813,6 +952,18 @@ function animate(ms) {
     }
   } else acc = 0;
   keysOnce.clear();
+  if (mode === 'menu' && tab === 'garage') {
+    orbit.enabled = false;
+    showroom ??= studio();
+    model.cabin.glints.visible = model.cabin.mirrorBody.visible = false;
+    if (repaintStudio) {
+      showroom.render(renderer, model, c, garageAngle);
+      repaintStudio = false;
+    }
+    sound.update(c, inp, data.settings, true, dt);
+    return;
+  }
+  repaintStudio = true;
   positionCamera(dt);
   env = world.update(c, clock, data.settings, dt);
   const alpha = mode === 'drive' ? acc / DT : 1,
@@ -823,7 +974,21 @@ function animate(ms) {
       z: before.z + (c.z - before.z) * alpha,
     };
   display.interior = mode === 'drive' && cameraIndex === 4;
+  const unobstructed = display.interior && camera.aspect > 1.45 && camera.fov >= 56;
+  if (document.body.classList.contains('cockpit') !== unobstructed)
+    document.body.classList.toggle('cockpit', unobstructed);
+  display.hour = env.hour;
+  display.route = path;
+  display.destination = destination;
   model.update(display, mode === 'drive' ? dt : 0, lights || env.hour < 7 || env.hour > 18);
+  rearCamera.update(
+    renderer,
+    world.scene,
+    display,
+    model.cabin,
+    display.interior && data.settings.quality !== 'low',
+    dt,
+  );
   sound.update(c, inp, data.settings, mode !== 'drive', dt);
   if (data.settings.bloom) {
     if (!composer) {
@@ -839,7 +1004,7 @@ function animate(ms) {
     if (toastClock <= 0) $('toast').classList.remove('on');
   }
   updateHUD();
-  drawMap($('mini'));
+  if (!unobstructed || innerWidth < 900 || !matchMedia('(pointer:fine)').matches) drawMap($('mini'));
   if ($('mapDialog').open) drawMap($('mapCanvas'), true);
 }
 async function boot() {
@@ -1024,6 +1189,8 @@ async function boot() {
       if (e.data.type === 'dispose') {
         stopped = true;
         sound.dispose();
+        showroom?.dispose();
+        rearCamera.dispose();
         trails.dispose();
         world.dispose();
         model.dispose();

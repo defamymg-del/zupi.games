@@ -1,4 +1,4 @@
-# ZUPI Horizon 0.2 · Costa de Ámbar
+# ZUPI Horizon 0.3 · Costa de Ámbar
 
 Versión jugable individual para revisión. La publicación del catálogo principal se mantiene separada de esta rama. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
 
@@ -14,7 +14,16 @@ Desde esta carpeta, ejecuta `npm install`, `npm run build` y `npm test`. Para ej
 
 W o flecha arriba acelera. S o flecha abajo frena y después da marcha atrás. A y D giran. Espacio activa el freno de mano. C alterna entre seis cámaras, L enciende las luces y R recupera el coche. M abre el mapa. Esc abre la pausa. Q y E permiten cambiar de marcha en modo manual. El mando usa gatillos y joystick. Hay botones táctiles. El modo foto permite orbitar, acercarse y exportar una imagen PNG.
 
-## Cambios de esta revisión
+## Cambios de la versión 0.3
+
+- El Festival Ámbar tiene un pórtico, tribunas, banderolas, farolas y palmeras. El paseo del puerto comparte la vegetación. Las palmeras usan dos niveles de detalle y se agrupan en instancias según la distancia al coche. La rasante de las carreteras se unifica en los cruces para mejorar el contacto con el suelo.
+- El Vela GT lleva un dorsal y franjas que siguen la curva de la chapa, detalles de fibra de carbono, rejilla de panal, salidas de aire y un alerón desmontable. Se han añadido rotulación en los neumáticos y discos perforados. El Bruma R conserva su alerón fijo.
+- La vista interior incluye costuras, levas decorativas, salpicadero, reloj del juego y mapa de navegación. La dirección y la ruta se actualizan con el vehículo y el destino del mapa. Una cámara posterior compartida alimenta el retrovisor central y recortes para los espejos laterales. El refresco se limita a unas diez veces por segundo como máximo. En Bajo se omite esta segunda vista para reducir la carga.
+- El garaje tiene un espacio de exposición 3D con iluminación propia. Permite girar la cámara, cambiar de coche, comprar mejoras y ajustar acabados, vinilos, colores de carrocería, franjas, llantas, pinzas, alerón y matrícula de ocho caracteres. Al estar quieto, solo se vuelve a dibujar cuando un cambio afecta a la vista. Los ajustes se guardan por vehículo. La personalización visual no cambia las prestaciones.
+- Se conserva la clave de guardado de las versiones anteriores. Para pasar de una descarga a otra, abre Piloto en la anterior, pulsa Exportar progreso y guarda el JSON. En la nueva descarga usa Piloto, Importar progreso y Combinar partidas. La importación se puede hacer fuera de una carrera. Se conservan los coches y descubrimientos de ambas partidas, el mejor tiempo, el nivel de mejora más alto, los mayores valores de distancia, saldo y experiencia y los ajustes del dispositivo. No se suman dos veces los premios. Si ya hay personalizaciones locales, tienen prioridad. Solo se usa para la partida individual local. Se guarda una copia anterior a la última importación en la clave terminada en `:before-import` cuando ya hay datos locales.
+- Se actualiza la portada y la versión en el catálogo, sin cambiar el código del resto de los juegos.
+
+## Cambios de la versión 0.2
 
 - Se han modelado de nuevo la carrocería, aletas, pasos de rueda, paragolpes, parrilla, cristales, tomas laterales, ópticas, difusor y bajos. Las ruedas tienen perfil de neumático, llanta, disco y pinza. El cuadro del habitáculo muestra velocidad, marcha y régimen a partir de la simulación.
 - El paisaje incluye dos cadenas montañosas con paralaje, cielo animado, niebla, cambio de hora y lluvia. La pintura utiliza una sonda ambiental generada de forma procedural. La luz y el agarre reaccionan al clima. Los reflejos son aproximados.
@@ -31,18 +40,18 @@ El adaptador del catálogo monta el juego en un iframe y transmite las órdenes 
 
 ## Pruebas y límites
 
-Las 11 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento.
+Las 15 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. Incluyen cuatro nuevas comprobaciones de migración, personalización por coche, importación de datos y rasante de cruces.
 
-En Chromium se probaron la carga en el catálogo, la copia autónoma, la aceleración, el cambio de pintura, la escritura del guardado aislado y el comienzo de la cuenta atrás. Se revisaron capturas desde el exterior, el habitáculo y el modo foto. Las capturas con avance controlado de fotogramas solo sirven para comparar el aspecto visual.
+En Chromium se probaron el cambio de coche, la importación de una partida de prueba con la estructura antigua, la personalización por vehículo, la carga en el catálogo, la copia autónoma, la aceleración, el cambio de pintura, la escritura del guardado aislado y el comienzo de la cuenta atrás. Se revisaron capturas desde el exterior, el habitáculo y el modo foto. Las capturas con avance controlado de fotogramas solo sirven para comparar el aspecto visual.
 
-El navegador de pruebas utilizó SwiftShader por software. El contador al inicio de estas pruebas cortas indicó entre 1 y 2 FPS en calidad baja. Esa muestra incluye arranque y compilación y no mide rendimiento sostenido en tarjeta gráfica. Entre dos revisiones de la copia autónoma, la escena inicial en Bajo pasó de 147 980 a 107 380 triángulos. Es una medición de geometría, no una promesa de FPS.
+El navegador de pruebas utilizó SwiftShader por software. En calidad Baja a 800 × 450, el contador de la copia autónoma indicó entre 1 y 2 FPS durante el arranque y los primeros instantes de conducción. La escena inicial registró 139 054 triángulos. La muestra es corta y la renderización por software es demasiado lenta para evaluar la conducción normal. No se han medido FPS sostenidos con GPU física. La prueba vertical a 390 × 844 muestra el diseño del garaje en una ventana de Chromium y no garantiza rendimiento en un móvil real.
 
 ## Pendiente antes de una publicación completa
 
 1. Probar rendimiento sostenido en GPU de escritorio y móviles, consumo, entrada táctil y mandos físicos. Validar todas las carreras completas y más casos de colisión, recuperación, compra y recarga.
-2. Mejorar los detalles de ciudad y costa, la vegetación cercana, tráfico, retrovisores, reflejos dinámicos, interiores y variedad de carrocerías. Los tres vehículos comparten una base de malla. Los árboles no tienen ramas tridimensionales completas.
+2. Mejorar los detalles de ciudad y costa, la vegetación cercana, tráfico, ángulos independientes de retrovisores, reflejos dinámicos, interiores y variedad de carrocerías. Los tres vehículos comparten una base de malla. Los árboles no tienen ramas tridimensionales completas.
 3. Profundizar en la simulación física de suspensión, diferencial y neumáticos. Las asistencias son simplificadas. Ampliar circuitos, IA, eventos y modos. El mundo completo de 8 a 16 km² y la flota de más de 30 vehículos siguen pendientes.
-4. Implementar recuperación desde los datos exportados y almacenamiento autenticado por usuario.
+4. Implementar almacenamiento autenticado por usuario, independiente de la partida local.
 5. Conectar un servidor dedicado para salas, validación de recompensas, progreso y clasificaciones. Verificarlo con clientes independientes. No hay multijugador online ni clasificaciones globales en esta versión.
 
 Los modelos y texturas procedurales son originales de este proyecto. Las licencias de Three.js y Archivo se encuentran en licenses.

@@ -63,7 +63,9 @@ export function planting(trees) {
         z > 648 ||
         n.distance < n.seg.width * 0.5 + 4.6 ||
         Math.hypot(x + 400, z - 180) < 72 ||
-        Math.hypot(x + 105, z - 455) < 40
+        Math.hypot(x + 105, z - 428) < 72 ||
+        (n.seg.route === 4 && n.distance < 15) ||
+        (z > 345 && n.distance < 14)
       )
         continue;
       if (Math.sin(x * 0.038) + Math.sin(z * 0.042) < -0.28 && rand() > 0.21) continue;

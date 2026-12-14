@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { horizon } from './coast.js';
+import { boulevard } from './boulevard.js';
 import { planting } from './planting.js';
 import { reflectionProbe } from './materials.js';
 import { height, roads, nearest, TILE, obstacles, POI } from './world.js';
@@ -124,6 +125,7 @@ export async function environment(renderer, camera, settings) {
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, -0.8, 2350);
   scene.add(water);
+  const promenade = boulevard(scene, economy);
   const sectors = new Map();
   let visibleDist = 2;
   function sector(sx, sz) {
@@ -313,6 +315,7 @@ export async function environment(renderer, camera, settings) {
         dir = new T.Vector3(-Math.cos(phi) * 0.81, Math.sin(phi), -0.43).normalize();
       const daylight = T.MathUtils.smoothstep(dir.y, -0.11, 0.36);
       updateSky(camera, dir, time, wet, daylight);
+      promenade.update(time, daylight, c);
       plant.wind.value = time;
       plant.foliage.color.setScalar((0.06 + daylight * 0.81) * (1 - wet * 0.4));
       sun.position.set(c.x + dir.x * 100, c.y + dir.y * 100, c.z + dir.z * 100);
@@ -356,6 +359,7 @@ export async function environment(renderer, camera, settings) {
       return { wet, hour, sectors: sectors.size };
     },
     dispose() {
+      promenade.dispose();
       env.dispose();
       obstacles.length = 0;
       trees.dispose();

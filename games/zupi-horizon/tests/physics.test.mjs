@@ -130,3 +130,80 @@ test('el juego sigue disponible si el navegador restringe el almacenamiento', ()
   assert.equal(load(denied).selected, 'vela');
   assert.equal(save(defaults(), denied), false);
 });
+import { mergeProgress, restoreProgress } from '../src/save.js';
+import { POI, events, routes } from '../src/world.js';
+const merge = (d, x) =>
+  mergeProgress(
+    d,
+    JSON.stringify(x),
+    cars.map((v) => v.id),
+    events.map((e) => e.id),
+    POI.map((p) => p.id),
+  );
+test('el garaje admite la partida anterior y mantiene estilos por vehículo', () => {
+  const old = defaults();
+  delete old.custom;
+  old.credits = 745;
+  old.owned.push('bruma');
+  old.selected = 'bruma';
+  old.upgrades.vela = { engine: 2 };
+  const next = merge(defaults(), old);
+  assert.equal(next.selected, 'bruma');
+  assert.equal(next.credits, 745);
+  next.custom.vela = { vinyl: false, plate: 'AMBAR 07', finish: 'gloss', rims: '#dcb19b' };
+  next.custom.bruma = { vinyl: true, plate: 'RALLY' };
+  const copy = merge(defaults(), next);
+  assert.deepEqual(copy.custom, next.custom);
+  assert.equal(copy.upgrades.vela.engine, 2);
+});
+test('la importación conserva mejores marcas y es idempotente', () => {
+  const a = defaults(),
+    b = defaults();
+  a.races.coast = { best: 102, count: 3 };
+  b.races.coast = { best: 94, count: 1 };
+  a.credits = 600;
+  b.credits = 300;
+  a.xp = 100;
+  b.xp = 400;
+  a.discovered = ['festival'];
+  b.discovered = ['mirador', 'festival'];
+  const d = merge(a, b);
+  assert.equal(d.credits, 600);
+  assert.equal(d.xp, 400);
+  assert.equal(d.discovered.length, 2);
+  assert.deepEqual(d.races.coast, { best: 94, count: 3 });
+  assert.deepEqual(merge(d, b), d);
+  const k = 'zupi:g:zupi-horizon:local-driver:v1',
+    mem = new Map([[k, JSON.stringify(a)]]),
+    store = { getItem: (k) => mem.get(k), setItem: (k, v) => mem.set(k, v) };
+  assert.ok(restoreProgress(d, store));
+  save(d, store);
+  assert.deepEqual(JSON.parse(mem.get(k + ':before-import')), a);
+});
+test('rechaza copias incompatibles o alteradas antes de escribir', () => {
+  for (let item of [
+    { v: 2 },
+    { distance: -1 },
+    { selected: 'foo' },
+    { upgrades: { vela: { engine: 23 } } },
+    { custom: { vela: { plate: '<HTML>' } } },
+    { paints: { vela: 42 } },
+    { races: { coast: { best: '25' } } },
+  ]) {
+    assert.throws(() => merge(defaults(), { ...defaults(), ...item }));
+  }
+});
+test('las ruedas y los bordes de calzada comparten rasante en los cruces', () => {
+  for (const r of routes.slice(1))
+    for (const [x, z] of [r.pts[0], r.pts.at(-1)]) {
+      for (const [a, b] of [
+        [7, 0],
+        [-7, 0],
+        [0, 7],
+        [0, -7],
+        [1.38, 0.85],
+        [-1.38, -0.85],
+      ])
+        assert.ok(Math.abs(height(x, z) - height(x + a, z + b)) < 0.001);
+    }
+});

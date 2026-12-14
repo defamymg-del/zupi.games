@@ -1,3 +1,5 @@
+import { cockpit } from './cockpit.js';
+import { finishKit, runningGear } from './atelier.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from './world.js';
@@ -92,6 +94,22 @@ export function vehicle(spec, color = spec.color, traffic = false) {
   head.emissive.set('#caf1ff');
   rear.emissive.set('#ff0011');
   back.emissive.set('#e5faff');
+  let plateMap, plateText;
+  function setPlate(value = 'ZUPI') {
+    if (!plateMap || value === plateText) return;
+    plateText = value;
+    const g = plateMap.image.getContext('2d');
+    g.fillStyle = '#11151c';
+    g.fillRect(0, 0, 384, 94);
+    g.fillStyle = '#bdff41';
+    g.fillRect(0, 0, 13, 94);
+    g.fillStyle = 'white';
+    g.font = 'bold 72px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(value, 198, 74, 330);
+    plateMap.needsUpdate = true;
+  }
+  const rims = standard('#bbc1c9', 0.79, 0.25);
   const caliper = standard('#eb3b19', 0.22, 0.33);
   function mesh(geo, mat, parent = shell) {
     const m = new T.Mesh(geo, mat);
@@ -433,16 +451,8 @@ export function vehicle(spec, color = spec.color, traffic = false) {
       if (detail) {
         for (let n of [-3, -2, -1, 1, 2, 3])
           block(n * 0.106, 0.199, 2.27, 0.018, 0.155, 0.2, trim).rotation.x = 0.26;
-        const plateMap = canvasMap(384, 94, (g, w, h) => {
-          g.fillStyle = '#11151c';
-          g.fillRect(0, 0, w, h);
-          g.fillStyle = '#bdff41';
-          g.fillRect(0, 0, 13, h);
-          g.fillStyle = 'white';
-          g.font = 'bold 72px sans-serif';
-          g.textAlign = 'center';
-          g.fillText('ZUPI', w / 2, 74);
-        });
+        plateMap = canvasMap(384, 94, () => {});
+        setPlate();
         mesh(new T.PlaneGeometry(0.51, 0.126), new T.MeshBasicMaterial({ map: plateMap })).position.set(
           0,
           0.499,
@@ -712,7 +722,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
       g.fillText(speed, 292, 130);
       g.fillStyle = '#b8ff42';
       g.font = 'bold 83px sans-serif';
-      g.fillText(gear, 465, 126);
+      g.fillText(gear, 424, 134);
       g.fillStyle = '#b1c9d2';
       g.font = 'bold 24px sans-serif';
       g.fillText('KM/H', 292, 161);
@@ -729,6 +739,43 @@ export function vehicle(spec, color = spec.color, traffic = false) {
     block(0, -0.077, 0, 0.038, 0.15, 0.02, chrome, steering);
     axial(0, 0, 0.017, 0.066, 0.04, dark, steering, 'z');
   }
+  const kit = detail
+    ? finishKit({
+        spec,
+        canvasMap,
+        strip,
+        block,
+        line,
+        shell,
+        hood,
+        ridge,
+        belt,
+        fascia,
+        paint,
+        chrome,
+        trim,
+        black,
+        batch,
+      })
+    : null;
+  if (kit) kit.wing.visible = !rally;
+  const cabin = detail
+    ? cockpit({
+        mesh,
+        line,
+        block,
+        canvasMap,
+        steering,
+        shell,
+        carbon: kit.carbon,
+        chrome,
+        trim,
+        black,
+        paint,
+      })
+    : null;
+  if (detail) batch(steering);
+  const gear = detail ? runningGear(canvasMap) : null;
   const wheels = [];
   for (const side of [-1, 1])
     for (const front of [-1, 1]) {
@@ -762,7 +809,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
       axial(0, 0, 0, 0.255, 0.19, black, spin, 'x', detail ? 32 : 12);
       if (detail) {
         for (const [r, w, x, mat] of [
-          [0.244, 0.014, 0.124, chrome],
+          [0.244, 0.014, 0.124, rims],
           [0.21, 0.006, 0.085, trim],
           [0.308, 0.004, 0.123, trim],
           [0.276, 0.004, 0.125, black],
@@ -772,6 +819,12 @@ export function vehicle(spec, color = spec.color, traffic = false) {
           t.rotation.y = PI / 2;
         }
         axial(side * 0.099, 0, 0, 0.198, 0.013, rotor, spin);
+        const lettering = mesh(new T.RingGeometry(0.258, 0.338, 48), gear.side, spin);
+        lettering.rotation.y = (side * PI) / 2;
+        lettering.position.x = side * 0.128;
+        const disc = mesh(new T.CircleGeometry(0.196, 40), gear.disc, spin);
+        disc.rotation.y = (side * PI) / 2;
+        disc.position.x = side * 0.106;
         axial(side * 0.122, 0, 0, 0.063, 0.043, trim, spin);
         for (let j = 0; j < 5; j++) {
           const a = (PI * 2 * j) / 5;
@@ -784,7 +837,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
               0.031,
               0.025,
               0.201,
-              chrome,
+              rims,
               spin,
             );
             spoke.rotation.x = -a - b * 0.257;
@@ -862,7 +915,13 @@ export function vehicle(spec, color = spec.color, traffic = false) {
     beams,
     steering,
     wheels,
+    kit,
+    caliper,
+    cabin,
+    rims,
+    setPlate,
     update(c, dt, lights) {
+      cabin?.update(c, dt);
       if (gauges && (c.interior || !gauges.initialized)) {
         gauges(c);
         gauges.initialized = true;
@@ -891,7 +950,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
       root.traverse((o) => {
         o.geometry?.dispose();
         if (o.material) {
-          o.material.map?.dispose();
+          if (!o.material.map?.isRenderTargetTexture) o.material.map?.dispose();
           o.material.dispose();
         }
       });

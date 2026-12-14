@@ -164,6 +164,8 @@ export function rawHeight(x, z) {
   const coast = clamp((720 - z) / 130, 0, 1);
   return (hills + mountain) * coast - 1.6 * (1 - coast);
 }
+// Blend to one grade at junctions, even where the nearest centreline switches.
+const junctions = routes.slice(1).flatMap((r) => [r.pts[0], r.pts.at(-1)]);
 export function height(x, z) {
   const r = nearest(x, z),
     d = r.distance - r.seg.width * 0.5;
@@ -171,7 +173,14 @@ export function height(x, z) {
     rh = rawHeight(r.x, r.z);
   const t = clamp((d - 1) / 13, 0, 1);
   const blend = t * t * (3 - 2 * t);
-  return rh * (1 - blend) + h * blend;
+  const grade = rh * (1 - blend) + h * blend;
+  for (const [a, b] of junctions) {
+    const d2 = (a - x) ** 2 + (b - z) ** 2;
+    if (d2 >= 34 * 34) continue;
+    const k = clamp((Math.sqrt(d2) - 12) / 22, 0, 1);
+    return rawHeight(a, b) + (grade - rawHeight(a, b)) * k * k * (3 - 2 * k);
+  }
+  return grade;
 }
 export function surface(x, z) {
   const r = nearest(x, z);
