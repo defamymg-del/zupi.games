@@ -61,6 +61,7 @@ export function planting(trees) {
       const n = nearest(x, z);
       if (
         z > 648 ||
+        (z < -650 && x > 700 && x < 1100 && n.distance < 75 && rand() < 0.87) ||
         n.distance < n.seg.width * 0.5 + 4.6 ||
         Math.hypot(x + 400, z - 180) < 72 ||
         Math.hypot(x + 105, z - 428) < 72 ||

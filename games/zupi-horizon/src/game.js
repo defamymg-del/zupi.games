@@ -11,7 +11,19 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { roads, rideHeight, POI, events, height, nearest, surface, gps, obstacles, clamp } from './world.js';
+import {
+  rawHeight,
+  roads,
+  rideHeight,
+  POI,
+  events,
+  height,
+  nearest,
+  surface,
+  gps,
+  obstacles,
+  clamp,
+} from './world.js';
 import { cars, createCar, step, DT } from './physics.js';
 import { vehicle } from './car.js';
 import { environment } from './environment.js';
@@ -54,11 +66,11 @@ const follow = new T.Vector3(),
   look = new T.Vector3(),
   camPos = new T.Vector3();
 const quality = {
-  low: { ratio: 0.65, shadow: false, far: 700, traffic: 3 },
-  medium: { ratio: 1, shadow: true, far: 1100, traffic: 6 },
-  high: { ratio: 1.35, shadow: true, far: 1500, traffic: 8 },
-  ultra: { ratio: 1.7, shadow: true, far: 1900, traffic: 10 },
-  cinema: { ratio: 2, shadow: true, far: 2200, traffic: 10 },
+  low: { ratio: 0.65, shadow: false, far: 700, traffic: 10 },
+  medium: { ratio: 1, shadow: true, far: 1100, traffic: 19 },
+  high: { ratio: 1.35, shadow: true, far: 1500, traffic: 24 },
+  ultra: { ratio: 1.7, shadow: true, far: 1900, traffic: 30 },
+  cinema: { ratio: 2, shadow: true, far: 2200, traffic: 32 },
 };
 const traffic = [];
 const resolution = resolutionController();
@@ -355,21 +367,50 @@ function updateRace(dt) {
     } else refreshGate();
   }
 }
+const northLoop = roads[5].pts.concat(
+  roads[0].pts
+    .slice(
+      1,
+      roads[0].pts.findIndex(([x, z]) => x === 520 && z === 270),
+    )
+    .reverse(),
+);
+northLoop.push(northLoop[0]);
+const coastExit = roads[0].pts.findIndex(([x, z]) => x === 520 && z === 270);
+const upper = roads[5].pts.findIndex(([x, z]) => x === 840 && z === -1440);
+const valleyLoop = roads[6].pts.concat(
+  roads[0].pts
+    .slice(
+      coastExit,
+      coastExit + roads[0].pts.slice(coastExit).findIndex(([x, z]) => x === 510 && z === -170),
+    )
+    .reverse(),
+  roads[5].pts.slice(upper, -1).reverse(),
+);
+const circuits = [roads[0].pts, northLoop, valleyLoop];
+const circuitFor = (i) => (i % 4 === 2 ? 2 : i % 3 === 0 ? 0 : 1);
+const fleetSize = () => (quality[data.settings.quality] || quality.medium).traffic;
 function makeTraffic() {
-  for (let i = traffic.length; i < (quality[data.settings.quality] || quality.medium).traffic; i++) {
+  for (let i = traffic.length; i < fleetSize(); i++) {
     let spec = cars[(i + 1) % 3],
       v = vehicle(spec, ['#e2dfd3', '#566270', '#436a77', '#6c5345'][i % 4], true);
     v.root.scale.setScalar(1);
     v.root.visible = false;
     world.scene.add(v.root);
-    traffic.push({ visual: v, t: i * 37, speed: 8 + (i % 4) * 2, pos: new T.Vector3() });
+    traffic.push({
+      visual: v,
+      t: i === 0 ? 72 : i === 1 ? 49 : i === 2 ? 48 : (i * 149.33) % circuits[circuitFor(i)].length,
+      speed: i % 3 === 0 ? 12 : 18,
+      dir: circuitFor(i) === 2 ? (i % 8 === 2 ? -1 : 1) : i % 2 ? 1 : -1,
+      pos: new T.Vector3(),
+    });
   }
 }
 function updateTraffic(dt) {
-  const q = quality[data.settings.quality] || quality.medium,
-    r = roads[0].pts;
+  const cap = fleetSize();
   traffic.forEach((v, i) => {
-    if (i >= q.traffic) {
+    const r = circuits[circuitFor(i)];
+    if (i >= cap) {
       v.visual.root.visible = false;
       return;
     }
@@ -381,18 +422,18 @@ function updateTraffic(dt) {
       dx = b[0] - a[0],
       dz = b[1] - a[1],
       len = Math.hypot(dx, dz);
-    const lane = 2.7,
+    const lane = 2.7 * v.dir,
       x = a[0] + dx * f - (dz / len) * lane,
       z = a[1] + dz * f + (dx / len) * lane;
-    const ahead = Math.hypot(c.x - (x + (dx / len) * 8), c.z - (z + (dz / len) * 8)) < 8;
-    v.t += ((ahead ? 0 : v.speed) * dt) / len;
+    const ahead = Math.hypot(c.x - (x + (dx / len) * 8 * v.dir), c.z - (z + (dz / len) * 8 * v.dir)) < 8;
+    v.t += (v.dir * ((ahead ? 0 : v.speed) * dt)) / len;
     const elev = rideHeight(x, z) + 0.72;
-    const slopeF = Math.atan((height(...b) - height(...a)) / len);
+    const slopeF = v.dir * Math.atan((height(...b) - height(...a)) / len);
     const cc = {
       x,
       z,
       y: elev,
-      yaw: Math.atan2(-dx, -dz),
+      yaw: Math.atan2(-dx * v.dir, -dz * v.dir),
       pitch: slopeF,
       slopeF,
       roll: 0,
@@ -412,7 +453,7 @@ function updateTraffic(dt) {
       c.vx *= 0.25;
       c.vz *= 0.25;
       c.damage = Math.min(100, c.damage + 2);
-      v.t -= 0.2;
+      v.t -= 0.2 * v.dir;
     }
   });
 }
@@ -510,12 +551,44 @@ function positionCamera(dt) {
   camera.lookAt(follow);
 }
 let mapZoom = 1,
-  mapPan = { x: 0, z: 0 };
+  mapPan = { x: 0, z: -560 };
+let atlas;
+function reliefMap() {
+  if (atlas) return atlas;
+  atlas = document.createElement('canvas');
+  atlas.width = 850;
+  atlas.height = 615;
+  const g = atlas.getContext('2d'),
+    img = g.createImageData(850, 615);
+  for (let j = 0; j < 615; j++)
+    for (let i = 0; i < 850; i++) {
+      const x = i * 4 - 1700,
+        z = j * 4 - 1810,
+        H = rawHeight(x, z),
+        k = 4 * (j * 850 + i);
+      const shade = clamp(7 * (rawHeight(x + 4, z + 4) - H), -29, 29) - (H > 13 && H % 12 < 1.05 ? 11 : 0);
+      img.data.set([46 + H * 0.55 + shade, 81 + H * 0.29 + shade, 70 + H * 0.22 + shade, 255], k);
+    }
+  g.putImageData(img, 0, 0);
+  return atlas;
+}
+function atlasZoom() {
+  const m = $('mapCanvas');
+  return Math.min(m.width / 3700, m.height / 2750) * mapZoom;
+}
 function drawMap(canvas, large = false) {
+  if (large && canvas.clientWidth) {
+    const w = Math.max(1000, Math.round(canvas.clientWidth * 1.6)),
+      h = Math.round((w * canvas.clientHeight) / canvas.clientWidth);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  }
   const g = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height,
-    zoom = large ? 0.42 * mapZoom : 0.42,
+    zoom = large ? atlasZoom() : 0.42,
     center = large ? mapPan : c;
   g.fillStyle = '#142e37';
   g.fillRect(0, 0, w, h);
@@ -524,9 +597,10 @@ function drawMap(canvas, large = false) {
   g.scale(zoom, zoom);
   g.translate(-center.x, -center.z);
   g.fillStyle = '#425649';
-  g.fillRect(-800, -800, 1600, 1450);
+  g.fillRect(-1700, -1810, 3400, 2460);
+  if (large) g.drawImage(reliefMap(), -1700, -1810, 3400, 2460);
   g.fillStyle = '#347b8c';
-  g.fillRect(-800, 650, 1600, 150);
+  g.fillRect(-1700, 650, 3400, 150);
   for (const r of roads) {
     g.beginPath();
     for (let i = 0; i < r.pts.length; i++) {
@@ -547,12 +621,17 @@ function drawMap(canvas, large = false) {
   for (const p of POI) {
     g.fillStyle = data.discovered.includes(p.id) ? '#c0f56f' : '#eef0e1';
     g.beginPath();
-    g.arc(p.x, p.z, large ? 9 : 5, 0, 7);
+    g.arc(p.x, p.z, large ? 4 / zoom : 5, 0, 7);
     g.fill();
     if (large) {
       g.fillStyle = '#fff';
-      g.font = '23px Arial';
-      g.fillText(p.name, p.x + 15, p.z + 8);
+      g.font = 'bold ' + Math.min(20 / zoom, 73) + 'px Arial';
+      g.lineWidth = 3 / zoom;
+      g.strokeStyle = '#20312d';
+      g.textAlign = p.id === 'mirador' ? 'right' : 'left';
+      g.strokeText(p.name, p.x + (p.id === 'mirador' ? -32 : 32), p.z - 26);
+      g.fillText(p.name, p.x + (p.id === 'mirador' ? -32 : 32), p.z - 26);
+      g.textAlign = 'left';
     }
   }
   if (room.active) others.map(g, large, zoom);
@@ -600,7 +679,7 @@ function mapOpen() {
   if (mode === 'photo') return;
   openPause();
   $('mapDialog').showModal();
-  mapPan = { x: 0, z: 0 };
+  mapPan = { x: 0, z: -560 };
   mapZoom = 1;
   drawMap($('mapCanvas'), true);
 }
@@ -736,7 +815,7 @@ function renderPanel() {
       'p',
       room.active
         ? 'Sala privada · Sin premios individuales'
-        : 'Individual · 4 contrarrelojes · Progreso local',
+        : 'Individual · 7 contrarrelojes · Progreso local',
       p,
     );
   }
@@ -749,7 +828,7 @@ function renderPanel() {
     for (const e of events) {
       const card = el('div', null, cards, 'card');
       el('h3', e.name, card);
-      el('small', e.id === 'rally' ? 'TIERRA · CONTRARRELOJ' : 'ASFALTO · CONTRARRELOJ', card);
+      el('small', roads[e.route].kind === 'dirt' ? 'TIERRA · CONTRARRELOJ' : 'ASFALTO · CONTRARRELOJ', card);
       el(
         'p',
         (data.races[e.id]
@@ -1370,23 +1449,19 @@ async function boot() {
     map.onpointermove = (e) => {
       if (!press) return;
       const rect = map.getBoundingClientRect();
-      mapPan.x = press.px - ((e.clientX - press.x) * map.width) / rect.width / (0.42 * mapZoom);
-      mapPan.z = press.pz - ((e.clientY - press.y) * map.height) / rect.height / (0.42 * mapZoom);
+      mapPan.x = press.px - ((e.clientX - press.x) * map.width) / rect.width / atlasZoom();
+      mapPan.z = press.pz - ((e.clientY - press.y) * map.height) / rect.height / atlasZoom();
     };
     map.onpointerup = (e) => {
       if (!press) return;
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) {
         let rect = map.getBoundingClientRect();
         destination = {
-          x:
-            (((e.clientX - rect.left) * map.width) / rect.width - map.width / 2) / (0.42 * mapZoom) +
-            mapPan.x,
-          z:
-            (((e.clientY - rect.top) * map.height) / rect.height - map.height / 2) / (0.42 * mapZoom) +
-            mapPan.z,
+          x: (((e.clientX - rect.left) * map.width) / rect.width - map.width / 2) / atlasZoom() + mapPan.x,
+          z: (((e.clientY - rect.top) * map.height) / rect.height - map.height / 2) / atlasZoom() + mapPan.z,
         };
-        destination.x = clamp(destination.x, -760, 760);
-        destination.z = clamp(destination.z, -650, 650);
+        destination.x = clamp(destination.x, -1700, 1700);
+        destination.z = clamp(destination.z, -1810, 650);
         path = gps(c, destination);
         $('mapNote').textContent =
           'Itinerario calculado · ' +
@@ -1474,7 +1549,11 @@ async function boot() {
     const panel = $('fatal');
     if (/webgl|context/i.test(e.message)) {
       el('h2', 'Horizon necesita WebGL 2', panel);
-      el('p', 'Este navegador no ha podido iniciar los gráficos 3D. Prueba con la aceleración gráfica activada o con otro navegador compatible.', panel);
+      el(
+        'p',
+        'Este navegador no ha podido iniciar los gráficos 3D. Prueba con la aceleración gráfica activada o con otro navegador compatible.',
+        panel,
+      );
       button('Reintentar', panel, () => location.reload(), true);
     } else {
       panel.textContent = 'Horizon no puede iniciarse en este navegador. ' + e.message;

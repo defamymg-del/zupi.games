@@ -25,7 +25,7 @@ export function onlinePanel(room, p, { el, button, closeMenu, blocked }) {
       return;
     }
     say(
-      'Conducción libre y cuatro carreras sin contacto. El anfitrión acepta a cada piloto y elige cuándo salir. Los resultados se quedan en la sala.',
+      'Conducción libre y siete carreras sin contacto. El anfitrión acepta a cada piloto y elige cuándo salir. Los resultados se quedan en la sala.',
     );
     const a = line();
     join('Crear sala privada', a, () => room.connect(), true).id = 'hostRoom';

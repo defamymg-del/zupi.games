@@ -2,7 +2,7 @@ import { cars } from './physics.js';
 import { events, roads } from './world.js';
 export const LIMIT = 8;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
-  prefix = 'zupi-hz6-';
+  prefix = 'zupi-hz7-';
 const now = () => performance.now();
 export function code(n = 6) {
   return Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => alphabet[x & 31]).join('');
@@ -28,9 +28,9 @@ export function validPose(a) {
     carIds.includes(a[0]) &&
     typeof a[1] === 'string' &&
     /^#[a-f0-9]{6}$/i.test(a[1]) &&
-    range(a[2], -820, 820) &&
+    range(a[2], -1830, 1830) &&
     range(a[3], -8, 260) &&
-    range(a[4], -820, 820) &&
+    range(a[4], -1830, 1830) &&
     range(a[5], -1e6, 1e6) &&
     a.slice(6, 9).every((x) => range(x, -4, 4)) &&
     range(a[9], 0, 160) &&
@@ -181,7 +181,7 @@ export class Room {
         !current() ||
         !hosting ||
         !this.active ||
-        !/^zupi-hz6-car-[A-HJ-NP-Z2-9]{14}$/.test(conn.peer) ||
+        !/^zupi-hz7-car-[A-HJ-NP-Z2-9]{14}$/.test(conn.peer) ||
         conn.serialization !== 'json'
       ) {
         conn.close();

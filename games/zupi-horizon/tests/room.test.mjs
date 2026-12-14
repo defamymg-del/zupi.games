@@ -18,7 +18,7 @@ import { events } from '../src/world.js';
 const a = [cars[0].id, '#eb4112', -100, 3, 420, 0, 0, 0, 0, 10, 0, 1];
 const row = (id = 1) => ({ id, a, at: 1, finish: null });
 class Channel extends EventEmitter {
-  peer = 'zupi-hz6-car-' + code(14);
+  peer = 'zupi-hz7-car-' + code(14);
   open = true;
   sent = [];
   send(packet) {
@@ -71,7 +71,7 @@ test('Only valid codes and bounded session data are accepted', () => {
     assert.ok(!validRoster(rows));
 });
 test('Every private course requires sequential gates, after countdown, with a fixed result', () => {
-  assert.equal(events.length, 4);
+  assert.equal(events.length, 7);
   for (const e of events) {
     const route = checkpoints(e),
       p = row();
@@ -159,4 +159,26 @@ test('The guest starts each round once, rejects invalid states and cannot launch
   room.receive({ t: 'bye', reason: 'closed' });
   assert.equal(room.phase, 'idle');
   assert.equal(room.weather, null);
+});
+
+test('Los destinos de Ámbar Norte están conectados, dentro de los límites y admiten poses online', async () => {
+  const { roads, POI, gps, rideHeight } = await import('../src/world.js');
+  assert.equal(roads.length, 11);
+  for (const p of POI) {
+    const path = gps({ x: -100, z: 420 }, p);
+    assert.ok(path.length > 1 || p.id === 'festival');
+    assert.ok(Math.hypot(path.at(-1).x - p.x, path.at(-1).z - p.z) < 15);
+  }
+  for (const r of roads)
+    for (const [x, z] of r.pts) {
+      assert.ok(Math.abs(x) <= 1700 && z >= -1810 && z <= 690);
+      assert.ok(
+        validPose(
+          a
+            .with(2, x)
+            .with(4, z)
+            .with(3, rideHeight(x, z) + 0.72),
+        ),
+      );
+    }
 });
