@@ -1,3 +1,5 @@
+import { Room, pose, ranking, checkpoints as getCheckpoints } from './room.js';
+import { convoy, onlinePanel } from './convoy.js';
 import { resolutionController } from './adaptive.js';
 import { film } from './film.js';
 import { roadMirror, bodyProbe } from './optics.js';
@@ -68,13 +70,91 @@ let repaintStudio = true;
 let trails,
   showroom,
   garageAngle = -2.24;
+
+let others, solo;
+const room = new Room({
+  create: (id) => window.horizonPeer(id),
+  pose: () => pose(c, data.paints[c.spec.id] || c.spec.color, lights || env.hour < 7 || env.hour > 18),
+  climate: () => [data.settings.hour, data.settings.weather],
+  toast,
+  refresh() {
+    if (stopped) return;
+    const b = document.querySelector('[data-tab=online]');
+    b.classList.toggle('request', room.pending.size > 0);
+    b.textContent = room.pending.size ? 'Online · ' + room.pending.size : 'Online';
+    for (const key of ['events', 'garage', 'profile'])
+      document.querySelector('[data-tab=' + key + ']').disabled = room.phase !== 'idle';
+    document.body.classList.toggle('inRoom', room.active);
+    if (mode === 'menu' && (tab === 'online' || tab === 'home')) renderPanel();
+  },
+  enter(id) {
+    data.distance = Math.max(data.distance, c.km);
+    persist();
+    solo = c;
+    placeDriver(id, [-100, 420], [-80, 420.6]);
+    traffic.forEach((v) => (v.visual.root.visible = false));
+    if (mode !== 'menu' || tab !== 'online') openMenu('online');
+  },
+  exit(msg) {
+    others.clear();
+    race = null;
+    refreshGate();
+    c = solo;
+    solo = null;
+    cameraSnap = true;
+    previous = { ...c };
+    acc = 0;
+    if (!stopped) {
+      $('mapDialog').close();
+      openMenu('online');
+      if (msg) toast(msg);
+    }
+  },
+  race(e, start) {
+    if (e) startEvent(e, start);
+    else {
+      race = null;
+      refreshGate();
+      toast('Conducción libre');
+    }
+  },
+  snap(rows) {
+    others.sync(rows, room.id);
+    if (!race?.online) return;
+    const own = rows.find((p) => p.id === room.id);
+    if (!own || own.at > race.checkpoints.length) return;
+    if (own.at !== race.at) {
+      race.at = own.at;
+      refreshGate();
+    }
+    if (own.finish !== null && race.finish == null) {
+      race.finish = own.finish;
+      toast('Meta · ' + own.finish.toFixed(2) + ' s · Clasificación en Online');
+    }
+  },
+});
+function placeDriver(id, p, n) {
+  const angle = Math.atan2(-(n[0] - p[0]), -(n[1] - p[1]));
+  const lane = id % 2 ? -2.25 : 2.25,
+    offset = Math.floor((id - 1) / 2) * 5.5;
+  c = createCar(
+    c.spec,
+    p[0] + lane * Math.cos(angle) + offset * Math.sin(angle),
+    p[1] - lane * Math.sin(angle) + offset * Math.cos(angle),
+  );
+  c.yaw = angle;
+  previous = { ...c };
+  acc = 0;
+  cameraSnap = true;
+  drift = 0;
+}
 function toast(message) {
   $('toast').textContent = message;
   $('toast').classList.add('on');
   toastClock = 3.5;
 }
 function persist() {
-  data.distance = Math.max(data.distance, c.km);
+  if (!room.active) data.distance = Math.max(data.distance, c.km);
   const ok = save(data);
   $('saveStatus').textContent = ok
     ? 'Progreso local en este navegador · Copia de respaldo automática'
@@ -191,7 +271,8 @@ function buy(id) {
   changeCar(id);
   toast(spec.name + ' añadido a tu colección');
 }
-function startEvent(e) {
+function startEvent(e, onlineStart = null) {
+  if (room.phase !== 'idle' && onlineStart === null) return;
   const road = roads[e.route],
     p = road.pts[0],
     n = road.pts[1];
@@ -200,13 +281,21 @@ function startEvent(e) {
   c.y = rideHeight(c.x, c.z) + 0.72;
   c.yaw = Math.atan2(-(n[0] - p[0]), -(n[1] - p[1]));
   c.vx = c.vz = c.vy = 0;
-  const checkpoints = road.pts.filter((_, i) => i % 5 === 0);
-  if (checkpoints.at(-1) !== road.pts.at(-1)) checkpoints.push(road.pts.at(-1));
+  if (onlineStart !== null) placeDriver(room.id, p, n);
+  const checkpoints = getCheckpoints(e);
   previous = { ...c };
   camera.position.set(c.x + 7, c.y + 3, c.z + 7);
-  race = { event: e, time: 0, at: 1, checkpoints, countdown: 3 };
+  race = {
+    event: e,
+    time: 0,
+    at: 1,
+    checkpoints,
+    countdown: onlineStart === null ? 3 : 4,
+    online: onlineStart !== null,
+    start: onlineStart,
+  };
   closeMenu();
-  toast('Salida en 3 segundos');
+  toast(race.online ? 'Carrera privada · ' + e.name : 'Salida en 3 segundos');
   refreshGate();
 }
 const gateMat = new T.MeshBasicMaterial({ color: '#c0f56f', transparent: true, opacity: 0.8 });
@@ -236,6 +325,12 @@ function refreshGate() {
 }
 function updateRace(dt) {
   if (!race) return;
+  if (race.online) {
+    const t = (performance.now() - race.start) / 1000;
+    race.countdown = Math.max(0, -t);
+    race.time = race.finish ?? Math.max(0, t);
+    return;
+  }
   if (race.countdown > 0) {
     race.countdown -= dt;
     return;
@@ -460,6 +555,7 @@ function drawMap(canvas, large = false) {
       g.fillText(p.name, p.x + 15, p.z + 8);
     }
   }
+  if (room.active) others.map(g, large, zoom);
   for (const v of traffic) {
     if (v.visual.root.visible) {
       g.fillStyle = '#9bbabc';
@@ -515,6 +611,7 @@ function openPause() {
   touch.clear();
 }
 function openMenu(which = 'home') {
+  if (room.phase !== 'idle' && ['garage', 'profile', 'events'].includes(which)) which = 'online';
   cameraSnap = true;
   $('toast').classList.remove('on');
   openPause();
@@ -552,7 +649,7 @@ function hideHUD(on) {
     $(id).style.visibility = on ? 'hidden' : '';
 }
 function exportSave() {
-  data.distance = Math.max(data.distance, c.km);
+  if (!room.active) data.distance = Math.max(data.distance, c.km);
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
     a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -631,7 +728,20 @@ function renderPanel() {
     button('SALIR A CONDUCIR', actions, closeMenu, true);
     button('Modo fotografía', actions, photoMode);
     button('Mapa de la región', actions, mapOpen);
-    el('p', 'Individual · 4 contrarrelojes · Progreso local', p);
+    if (window.horizonPeer)
+      button(room.active ? 'VER SALA · ' + room.total + '/8' : 'JUGAR ONLINE', actions, () =>
+        openMenu('online'),
+      );
+    el(
+      'p',
+      room.active
+        ? 'Sala privada · Sin premios individuales'
+        : 'Individual · 4 contrarrelojes · Progreso local',
+      p,
+    );
+  }
+  if (tab === 'online') {
+    onlinePanel(room, p, { el, button, closeMenu, blocked: !!race && !room.active });
   }
   if (tab === 'events') {
     el('h2', 'Corre por Ámbar', p);
@@ -827,6 +937,11 @@ function renderPanel() {
       ['clear', 'Despejado'],
       ['rain', 'Lluvia / asfalto mojado'],
     ]);
+    if (room.active && !room.host) {
+      for (const ctrl of p.querySelectorAll('.looks button,[data-key=weather],[data-key=hour]'))
+        ctrl.disabled = true;
+      el('p', 'El anfitrión elige la hora y el clima de la sala.', p);
+    }
     for (const [key, name] of [
       ['abs', 'ABS'],
       ['traction', 'Control de tracción'],
@@ -925,7 +1040,7 @@ function renderPanel() {
     });
     el(
       'p',
-      'Este piloto es local a este navegador. ZUPI aún no dispone de un servidor de cuentas y recompensas conectado a Horizon. La sincronización entre dispositivos y el multijugador están pendientes.',
+      'Este piloto es local a este navegador. ZUPI aún no dispone de un servidor de cuentas y recompensas conectado a Horizon. Las salas online son independientes del progreso individual.',
       p,
     );
   }
@@ -934,7 +1049,16 @@ function updateHUD() {
   $('speed').textContent = Math.round(c.speed * 3.6);
   $('gear').textContent = c.reverse ? 'R' : c.gear;
   $('rpm').style.width = Math.min(100, (c.rpm / c.spec.redline) * 100) + '%';
-  $('bank').textContent = data.credits.toLocaleString('es-ES') + ' CR';
+  $('bank').textContent = room.active
+    ? room.pending.size
+      ? 'SOLICITUD · PAUSA → ONLINE'
+      : 'P' +
+        room.id +
+        ' · ' +
+        room.total +
+        '/8' +
+        (room.host ? ' · HOST' : room.ping != null ? ' · ' + room.ping + ' ms' : '')
+    : data.credits.toLocaleString('es-ES') + ' CR';
   $('eventName').textContent = race ? race.event.name.toUpperCase() : 'CONDUCCIÓN LIBRE';
   const sur = { asphalt: 'ASFALTO', grass: 'HIERBA', dirt: 'TIERRA', sand: 'ARENA' };
   $('surface').textContent = (sur[surface(c.x, c.z)] || 'CAMINO') + (env.wet > 0.3 ? ' · MOJADO' : '');
@@ -954,7 +1078,13 @@ function updateHUD() {
   if (race) {
     $('raceLabel').textContent = race.countdown > 0 ? 'SALIDA' : 'CONTRARRELOJ';
     $('raceTime').textContent = race.countdown > 0 ? Math.ceil(race.countdown) : race.time.toFixed(2) + ' s';
-    $('raceCheck').textContent = race.at + ' / ' + (race.checkpoints.length - 1);
+    $('raceCheck').textContent =
+      Math.min(race.at, race.checkpoints.length - 1) + ' / ' + (race.checkpoints.length - 1);
+    if (race.online && race.countdown <= 0) {
+      const pos = ranking(room.board).findIndex((p) => p.id === room.id) + 1;
+      $('raceLabel').textContent =
+        (race.finish != null ? 'META' : 'ONLINE') + ' · ' + pos + 'º / ' + room.total;
+    }
   } else {
     $('raceLabel').textContent = '';
     $('raceTime').textContent = '';
@@ -1007,16 +1137,17 @@ function animate(ms) {
     }
     previous = before;
     updateRace(dt);
-    updateTraffic(dt);
+    if (!room.active) updateTraffic(dt);
     fx(dt, inp);
-    for (const p of POI)
-      if (!data.discovered.includes(p.id) && Math.hypot(c.x - p.x, c.z - p.z) < 28) {
-        data.discovered.push(p.id);
-        data.credits += 250;
-        data.xp += 100;
-        toast(p.name + ' descubierto · +250 CR');
-        persist();
-      }
+    if (!room.active)
+      for (const p of POI)
+        if (!data.discovered.includes(p.id) && Math.hypot(c.x - p.x, c.z - p.z) < 28) {
+          data.discovered.push(p.id);
+          data.credits += 250;
+          data.xp += 100;
+          toast(p.name + ' descubierto · +250 CR');
+          persist();
+        }
     saveClock += dt;
     if (saveClock > 12) {
       persist();
@@ -1038,7 +1169,8 @@ function animate(ms) {
   }
   repaintStudio = true;
   positionCamera(dt);
-  env = world.update(c, clock, data.settings, dt);
+  env = world.update(c, clock, room.weather ? { ...data.settings, ...room.weather } : data.settings, dt);
+  if (room.active) others.update(dt, c);
   const alpha = mode === 'drive' ? acc / DT : 1,
     display = {
       ...c,
@@ -1127,6 +1259,7 @@ async function boot() {
     )
       data.settings.quality = 'low';
     world = await environment(renderer, camera, data.settings);
+    others = convoy(world.scene);
     trails = tyreEffects(world.scene);
     model = vehicle(c.spec, data.paints[c.spec.id]);
     world.scene.add(model.root);
@@ -1188,7 +1321,10 @@ async function boot() {
       }
       last = performance.now();
     });
-    window.addEventListener('pagehide', persist);
+    window.addEventListener('pagehide', () => {
+      if (room.phase !== 'idle') room.leave();
+      persist();
+    });
     document.querySelectorAll('[data-touch]').forEach((b) => {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -1287,6 +1423,7 @@ async function boot() {
       if (e.data.type === 'resume') closeMenu();
       if (e.data.type === 'dispose') {
         stopped = true;
+        room.leave();
         sound.dispose();
         showroom?.dispose();
         reflection.dispose();
@@ -1309,6 +1446,14 @@ async function boot() {
       renderer: gpu,
       car: c,
       getCar: () => c,
+      online: () => ({
+        phase: room.phase,
+        id: room.id,
+        count: room.total,
+        ping: room.ping,
+        event: room.event?.id,
+        rows: room.board.map((p) => ({ id: p.id, x: p.a[2], z: p.a[4], at: p.at, finish: p.finish })),
+      }),
       getData: () => data,
       scene: world.scene,
       stats: () => ({

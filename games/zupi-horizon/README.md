@@ -1,6 +1,17 @@
-# ZUPI Horizon 0.5 · Costa de Ámbar
+# ZUPI Horizon 0.6 · Costa de Ámbar
 
-Versión jugable individual para revisión. La publicación del catálogo principal se mantiene separada de esta rama. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
+Primera región con conducción individual y salas privadas online desde el catálogo de ZUPI. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
+
+## Salas privadas · 0.6
+
+1. Abre Horizon desde el catálogo de ZUPI con internet y elige **Online → Crear sala privada**. Envía el código de seis caracteres únicamente a las personas con las que quieres jugar.
+2. El invitado escribe el código en **Online**, pulsa **Unirme** y comunica las cuatro letras o cifras de su solicitud al anfitrión. Comprueba el identificador antes de pulsar **Aceptar**. El anfitrión puede rechazar solicitudes y expulsar pilotos.
+3. Pulsa **Conducir** para explorar. Los demás pilotos se ven en el mundo y en el mapa. El anfitrión elige uno de los cuatro recorridos desde **Online → Iniciar carrera**. La cuenta atrás es común. El reloj sigue en marcha aunque abras el menú. Desde Online también se puede volver al paseo libre.
+4. Si pierdes la conexión, solicita acceso otra vez cuando la sala esté en conducción libre. Si el anfitrión sale, la sesión termina para todos. Al salir se recupera el coche de la partida individual.
+
+Las salas admiten hasta ocho pilotos incluido el anfitrión. Los coches remotos se interpolan, usan una malla simplificada y no chocan entre sí. Se oculta el tráfico local durante la sesión. No hay bots que ocupen las plazas. El anfitrión coordina el clima, los pasos por las puertas y los tiempos de la sala. El progreso individual queda separado. Al carecer de árbitro dedicado, los participantes podrían manipular posiciones. Por ello, las carreras de sala no otorgan premios, XP ni marcas personales.
+
+La página de ZUPI proporciona la implementación de PeerJS al iframe del mismo origen. El cliente solo abre conexiones al crear una sala o solicitar acceso. WebRTC puede revelar la IP a otros participantes y a la infraestructura de conexión. Se transmiten identificadores temporales, modelo y color, movimiento, luces, tiempos, clima y estado de carrera. No se envían partidas guardadas, matrículas, nombres de cuenta, cámaras, micrófonos ni chat. Algunas redes pueden bloquear la señalización o el canal de datos. El archivo autónomo y la página del juego abierta sin el catálogo conservan el modo individual.
 
 ## Cómo probarlo
 
@@ -64,7 +75,7 @@ El adaptador del catálogo monta el juego en un iframe y transmite las órdenes 
 
 ## Pruebas y límites
 
-Las 24 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. También cubren migración, personalización por coche, importación y rasante de cruces. Las seis pruebas de óptica comprueban la carga de ajustes antiguos, la frecuencia de los reflejos, la restauración de la escena ante errores, el reparto de la captura cúbica y la reducción y recuperación de la escala dinámica.
+Las primeras 24 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. También cubren migración, personalización por coche, importación y rasante de cruces. Las seis pruebas de óptica comprueban la carga de ajustes antiguos, la frecuencia de los reflejos, la restauración de la escena ante errores, el reparto de la captura cúbica y la reducción y recuperación de la escala dinámica.
 
 Las tres pruebas de texturas comprueban la decodificación y el tamaño de los WebP, las capas de gotas y pintura, la señalización y el relieve del neumático.
 
@@ -72,12 +83,14 @@ En Chromium se probaron el cambio de coche, la importación de una partida de pr
 
 El navegador de pruebas utilizó SwiftShader por software. En calidad Baja a 800 × 450, el contador de la copia autónoma indicó 6 FPS en una muestra al comenzar a conducir en la 0.5. La escena inicial registró 139 054 triángulos. La muestra es corta y la renderización por software es demasiado lenta para evaluar la conducción normal. No se han medido FPS sostenidos con GPU física. La prueba vertical de la 0.3 a 390 × 844 muestra el diseño del garaje en una ventana de Chromium y no garantiza rendimiento en un móvil real.
 
-## Pendiente antes de una publicación completa
+En la 0.6 hay 28 pruebas de Node en total. Las cuatro nuevas comprueban códigos y datos de sesión, puntuación de los cuatro recorridos, límite de ocho plazas, salida, expulsión y control de rondas. Para la prueba de integración se abrieron dos procesos independientes de Chromium en el catálogo local con señalización y STUN locales de prueba. Se verificaron la solicitud y aceptación, la transmisión de movimiento por WebRTC, la visualización del segundo coche, la salida de carrera y la restauración de ambos jugadores. La prueba utilizó avance de fotogramas controlado para limitar el coste de SwiftShader. No mide la latencia o la velocidad de una partida entre redes distintas.
+
+## Pendiente para futuras versiones
 
 1. Probar rendimiento sostenido en GPU de escritorio y móviles, consumo, entrada táctil y mandos físicos. Validar todas las carreras completas y más casos de colisión, recuperación, compra y recarga.
 2. Mejorar los detalles de ciudad y costa, la vegetación cercana, tráfico, ángulos independientes de retrovisores, precisión de reflejos en pendientes y al girar, interiores y variedad de carrocerías. Los tres vehículos comparten una base de malla. Los árboles no tienen ramas tridimensionales completas.
 3. Profundizar en la simulación física de suspensión, diferencial y neumáticos. Las asistencias son simplificadas. Ampliar circuitos, IA, eventos y modos. El mundo completo de 8 a 16 km² y la flota de más de 30 vehículos siguen pendientes.
 4. Implementar almacenamiento autenticado por usuario, independiente de la partida local.
-5. Conectar un servidor dedicado para salas, validación de recompensas, progreso y clasificaciones. Verificarlo con clientes independientes. No hay multijugador online ni clasificaciones globales en esta versión.
+5. Probar ocho dispositivos simultáneos y conexiones entre distintas redes. Añadir salas públicas, reconexión de sesión automática y un servidor dedicado para validar progreso, recompensas y clasificaciones globales.
 
 Los modelos y texturas procedurales son originales de este proyecto. Las licencias de Three.js y Archivo se encuentran en licenses.
