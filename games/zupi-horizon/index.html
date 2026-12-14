@@ -1,0 +1,18 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#11181c"><title>ZUPI Horizon</title><link rel="stylesheet" href="style.css"></head><body>
+<canvas id="view" aria-label="Mundo de conducción ZUPI Horizon"></canvas>
+<div id="loading"><span>ZUPI</span><strong>HORIZON</strong><p id="loadText">Preparando Costa de Ámbar…</p></div>
+<header id="brand"><b>ZUPI</b> HORIZON <small>COSTA DE ÁMBAR</small></header>
+<div id="top"><span id="eventName">CONDUCCIÓN LIBRE</span><span id="bank"></span><button id="pause" aria-label="Pausa">Ⅱ</button></div>
+<div id="toast" role="status"></div>
+<div id="race"><small id="raceLabel"></small><b id="raceTime"></b><span id="raceCheck"></span></div>
+<div id="mapbox"><canvas id="mini" width="260" height="220"></canvas><span id="place">FESTIVAL ÁMBAR</span></div>
+<div id="dash"><small id="surface"></small><div><b id="speed">0</b><span>KM/H</span><strong id="gear">1</strong></div><i><em id="rpm"></em></i><p id="driveInfo">ABS · TCS · ESC</p></div>
+<div id="help">WASD conducir <span>ESPACIO derrapar</span> C cámara <span>M mapa</span> ESC pausa</div>
+<div id="touch"><div class="tleft"><button data-touch="left" aria-label="Girar izquierda">‹</button><button data-touch="right" aria-label="Girar derecha">›</button></div><div class="tright"><button data-touch="handbrake">DERRAPE</button><button data-touch="brake">FRENO</button><button data-touch="gas">GAS</button></div><button id="touchCamera">CÁMARA</button><button id="touchMap">MAPA</button></div>
+<dialog id="menu"><div class="menuhead"><div><small>COSTA DE ÁMBAR · PRIMERA REGIÓN</small><h1>ZUPI <i>HORIZON</i></h1></div><button id="close" aria-label="Cerrar menú">×</button></div>
+<nav id="tabs"><button data-tab="home">Conducir</button><button data-tab="online">Online</button><button data-tab="events">Eventos</button><button data-tab="garage">Garaje</button><button data-tab="settings">Ajustes</button><button data-tab="profile">Piloto</button></nav>
+<section id="panel"></section><footer id="saveStatus">Progreso local en este navegador · Copia de respaldo automática</footer></dialog>
+<dialog id="mapDialog"><header><b>COSTA DE ÁMBAR</b><span>Arrastra para moverte · Rueda para ampliar · Clic para destino</span><button id="mapClose">Cerrar</button></header><canvas id="mapCanvas" width="1000" height="700"></canvas><footer id="mapNote">Selecciona un punto para calcular una ruta por carretera.</footer></dialog>
+<div id="photo"><button id="photoSave">Guardar foto</button><button id="photoExit">Volver a conducir</button><small>Arrastra para orbitar · Rueda para acercar</small></div>
+<div id="fatal" hidden></div>
+<script src="bundle.js"></script></body></html>
