@@ -81,12 +81,12 @@ export function vehicle(spec, color = spec.color, traffic = false) {
     black = standard('#070a0d', 0.25, 0.36),
     rotor = standard('#656974', 0.55, 0.45);
   const glass = new T.MeshPhysicalMaterial({
-    color: '#162735',
+    color: '#28415c',
     metalness: 0.37,
     roughness: 0.1,
     clearcoat: 1,
     transparent: detail,
-    opacity: detail ? 0.84 : 1,
+    opacity: detail ? 0.76 : 1,
     side: T.FrontSide,
   });
   const head = standard('#ddf2ff'),
@@ -104,10 +104,19 @@ export function vehicle(spec, color = spec.color, traffic = false) {
     g.fillRect(0, 0, 384, 94);
     g.fillStyle = '#bdff41';
     g.fillRect(0, 0, 13, 94);
+    g.strokeStyle = '#808994';
+    g.lineWidth = 4;
+    g.strokeRect(3, 3, 378, 88);
+    for (const x of [23, 365]) {
+      g.fillStyle = '#b9bfc4';
+      g.beginPath();
+      g.arc(x, 47, 5, 0, PI * 2);
+      g.fill();
+    }
     g.fillStyle = 'white';
     g.font = 'bold 72px sans-serif';
     g.textAlign = 'center';
-    g.fillText(value, 198, 74, 330);
+    g.fillText(value, 194, 74, 318);
     plateMap.needsUpdate = true;
   }
   const rims = standard('#bbc1c9', 0.79, 0.25);
@@ -450,6 +459,34 @@ export function vehicle(spec, color = spec.color, traffic = false) {
       insert(0.948, 0.984, 0.568, 0.19, 0.015, black);
       insert(0.95, 0.95, 0.684, 0.017, 0.024, rear);
       if (detail) {
+        for (const side of [-1, 1]) {
+          // Recessed cooling louvres and a narrow brushed return on the diffuser.
+          for (let j = 0; j < 4; j++) {
+            const py = 0.347 + j * 0.025;
+            strip(
+              8,
+              1,
+              (t, v) =>
+                fascia(
+                  1,
+                  side * (0.628 + t * (0.24 + j * 0.014)),
+                  py + 0.021 * t + v * 0.013,
+                  0.023 + v * 0.008,
+                ),
+              trim,
+              side < 0,
+            );
+          }
+          line(
+            [
+              fascia(1, side * 0.36, 0.172, 0.051),
+              fascia(1, side * 0.65, 0.179, 0.048),
+              fascia(1, side * 0.89, 0.218, 0.04),
+            ],
+            0.005,
+            chrome,
+          );
+        }
         for (let n of [-3, -2, -1, 1, 2, 3])
           block(n * 0.106, 0.199, 2.27, 0.018, 0.155, 0.2, trim).rotation.x = 0.26;
         plateMap = canvasMap(384, 94, () => {});

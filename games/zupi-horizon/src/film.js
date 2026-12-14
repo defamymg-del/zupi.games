@@ -7,7 +7,7 @@ const fragmentShader = `
 varying vec2 vUv;
 uniform sampler2D hdr,depthMap;
 uniform vec2 pixel,clipRange;
-uniform float acuity,occlusion,flare,aspect,bloom;
+uniform float motion,acuity,occlusion,flare,aspect,bloom;
 uniform vec2 solar;
 uniform vec3 tint;
 float linearZ(vec2 uv) {
@@ -78,6 +78,17 @@ void main(){
    c+=tint*flare*path*(halo+glint+lens)*smoothstep(.0,.16,.71-r);
   }
  }
+ // Peripheral speed blur. Keep the vehicle, instruments and distant skyline sharp.
+ if(motion>.001){
+   vec2 offset=vUv-vec2(.5,.67);
+   float side=smoothstep(.16,.38,abs(offset.x))*smoothstep(-.09,.24,-offset.y);
+   if(side>.001){
+     vec2 stride=offset*(side*.012*motion);
+     vec3 blur=vec3(0.);
+     for(int i=1;i<=3;i++)blur+=texture2D(hdr,vUv+stride*float(i)).rgb+texture2D(hdr,vUv-stride*float(i)).rgb;
+     c=mix(c,blur/6.,side*motion*.88);
+   }
+ }
  // Slight split toning, preserving neutral midtones and headlamp highlights.
  vec2 xy=vUv-.5;
  float light=lum(c);
@@ -99,6 +110,7 @@ export function film(renderer) {
     pixel: { value: new T.Vector2() },
     clipRange: { value: new T.Vector2() },
     aspect: { value: 1 },
+    motion: { value: 0 },
     acuity: { value: 0.55 },
     flare: { value: 0 },
     occlusion: { value: 1 },
@@ -121,7 +133,7 @@ export function film(renderer) {
     target = null;
     u.hdr.value = u.depthMap.value = null;
   }
-  function render(world, camera, settings, env, sceneScale) {
+  function render(world, camera, settings, env, sceneScale, speed = 0) {
     const scene = world.scene;
     renderer.getDrawingBufferSize(size);
     const scale = Math.min(1, Math.max(0.55, Number(sceneScale) || 1));
@@ -139,6 +151,7 @@ export function film(renderer) {
     u.pixel.value.set(1 / w, 1 / h);
     u.aspect.value = camera.aspect;
     u.clipRange.value.set(camera.near, camera.far);
+    u.motion.value = settings.motionBlur ? T.MathUtils.smoothstep(speed, 11, 45) : 0;
     u.acuity.value = settings.detailStrength ?? 0.58;
     u.occlusion.value = settings.contactShadows ? 1 : 0;
     u.bloom.value = settings.bloom ? 1 : 0;

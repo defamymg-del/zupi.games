@@ -1,6 +1,14 @@
-# ZUPI Horizon 0.7 · Costa de Ámbar
+# ZUPI Horizon 0.8 · Costa de Ámbar
 
 Primera región con conducción individual y salas privadas online desde el catálogo de ZUPI. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
+
+## Luz del Cierzo · 0.8
+
+Para ver el encuadre cercano, elige la primera cámara exterior con 60° de campo de visión. En Ajustes selecciona Sol del valle y en Eventos, Bajada del Cierzo. La pintura naranja se aplica a nuevas partidas del Vela GT. Se respetan los colores almacenados.
+
+La cámara se separa al acelerar y en pantallas estrechas. La iluminación sigue el reloj, con reflejos del sol en el firme y variaciones de rugosidad. Los árboles lejanos se agrupan por zonas. Se mantiene la colisión de los árboles de los sectores cercanos. Las copas lejanas y los matojos son elementos visuales y usan planos texturizados. La mayor densidad puede aumentar el coste de renderizado.
+
+La guía azul en carretera sigue las muestras del GPS o los controles de la carrera activa. Se oculta al alejarse del recorrido y se desactiva en Ajustes. El desenfoque lateral es un filtro radial de pantalla que responde a la velocidad en las dos cámaras de seguimiento. Se puede desactivar y requiere el modo cinematográfico en calidad Media o superior.
 
 ## Ámbar Norte · 0.7
 

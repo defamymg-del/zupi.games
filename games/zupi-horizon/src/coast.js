@@ -35,7 +35,7 @@ export function horizon(scene, clouds, economy) {
         dz = Math.cos(a);
       let nx = dx * 4 + layer * 31,
         nz = dz * 4;
-      const seaGap = T.MathUtils.smoothstep(dz, 0.66, 0.97);
+      const seaGap = T.MathUtils.smoothstep(dz, 0.94, 1.0);
       const peak =
         (1 - seaGap) *
         ((layer ? 32 : 53) +
@@ -49,7 +49,7 @@ export function horizon(scene, clouds, economy) {
           r = 287 + t * 150 + noise * 15 + f(nx * 18, nz * 18 + t * 9) * 7;
         const elevation =
           -92 * (1 - t) +
-          (peak - 18*seaGap) * t +
+          (peak + (27 + f(nx * 2, nz * 2) * 18 + f(nx * 8, nz * 8) * 7) * seaGap) * t +
           Math.sin(Math.PI * t) *
             (noise * 15 + f(nx * 12 + t * 2, nz * 12 - t * 2) * 6 + f(nx * 24 + t * 6, nz * 24) * 2.1);
         p.push(dx * r, elevation, dz * r);

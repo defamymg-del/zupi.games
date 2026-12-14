@@ -1,3 +1,4 @@
+import { guidance } from './guidance.js';
 import { Room, pose, ranking, checkpoints as getCheckpoints } from './room.js';
 import { convoy, onlinePanel } from './convoy.js';
 import { resolutionController } from './adaptive.js';
@@ -83,7 +84,7 @@ let trails,
   showroom,
   garageAngle = -2.24;
 
-let others, solo;
+let guide, others, solo;
 const room = new Room({
   create: (id) => window.horizonPeer(id),
   pose: () => pose(c, data.paints[c.spec.id] || c.spec.color, lights || env.hour < 7 || env.hour > 18),
@@ -484,16 +485,18 @@ function positionCamera(dt) {
       look.add(new T.Vector3(-1.11 * Math.cos(a), 0.04, 1.11 * Math.sin(a)));
   } else if (cameraIndex < 2) {
     const distance =
-      (cameraIndex === 0 ? 5.81 : 8.1) +
+      (cameraIndex === 0
+        ? 4.49 + Math.max(0, 1.67 - camera.aspect) * 1.8 + Math.max(0, 60 - camera.fov) * 0.055
+        : 8.1) +
       Math.min(0.8, c.speed * 0.016) +
       Math.max(0, 1 - camera.aspect) * 4.6;
     camPos
       .copy(base)
       .addScaledVector(f, -distance)
       .addScaledVector(right, c.yawV * 0.47);
-    camPos.y += (cameraIndex === 0 ? 1.38 : 2.86) - Math.sin(c.pitch) * distance;
+    camPos.y += (cameraIndex === 0 ? 1.26 : 2.86) - Math.sin(c.pitch) * distance;
     look.copy(base).addScaledVector(f, 4.35).y +=
-      (cameraIndex === 0 ? -0.51 : 0.15) + 4.35 * Math.sin(c.pitch);
+      (cameraIndex === 0 ? -1.02 : 0.15) + 4.35 * Math.sin(c.pitch);
   } else if (cameraIndex === 2) {
     camPos
       .copy(base)
@@ -775,7 +778,9 @@ function setting(label, key, type, values) {
   if (type === 'checkbox') control.checked = !!data.settings[key];
   else control.value = data.settings[key];
   if (['reflections', 'wetReflections', 'cinematic'].includes(key)) control.dataset.graphics = 'lighting';
-  if (['contactShadows', 'sunRays', 'renderScale', 'detailStrength', 'adaptiveFps'].includes(key))
+  if (
+    ['motionBlur', 'contactShadows', 'sunRays', 'renderScale', 'detailStrength', 'adaptiveFps'].includes(key)
+  )
     control.dataset.graphics = 'film';
   control.dataset.key = key;
   control.oninput?.();
@@ -975,6 +980,7 @@ function renderPanel() {
     const looks = el('div', null, p, 'looks');
     for (const [name, hour, weather] of [
       ['Mediodía', 13, 'clear'],
+      ['Sol del valle', 16, 'clear'],
       ['Atardecer', 17.2, 'clear'],
       ['Lluvia', 17.2, 'rain'],
       ['Noche', 21, 'clear'],
@@ -992,6 +998,7 @@ function renderPanel() {
         String(data.settings.hour === hour && data.settings.weather === weather),
       );
     }
+    setting('Guía de carrera y GPS en carretera', 'guidance', 'checkbox');
     setting('Campo de visión', 'fov', 'range', [45, 90, 1]);
     setting('Reflejos del coche · Medio o superior', 'reflections', 'checkbox');
     setting('Reflejos en la lluvia · Medio o superior', 'wetReflections', 'checkbox');
@@ -1006,6 +1013,7 @@ function renderPanel() {
     setting('Escala máxima · Cine', 'renderScale', 'range', [0.55, 1, 0.05]);
     setting('Nitidez · Cine', 'detailStrength', 'range', [0, 1, 0.05]);
     setting('Sombras de contacto · Cine', 'contactShadows', 'checkbox');
+    setting('Desenfoque lateral a alta velocidad · Cine', 'motionBlur', 'checkbox');
     setting('Rayos solares · Cine', 'sunRays', 'checkbox');
     effectAvailability();
     setting('Bloom', 'bloom', 'checkbox');
@@ -1264,6 +1272,7 @@ function animate(ms) {
   display.hour = env.hour;
   display.route = path;
   display.destination = destination;
+  guide(c, race, path, mode === 'drive' && data.settings.guidance);
   model.update(display, mode === 'drive' ? dt : 0, lights || env.hour < 7 || env.hour > 18);
   probe.update(renderer, world, model, display, data.settings, clock, env, mode === 'photo');
   reflection.update(
@@ -1302,6 +1311,7 @@ function drawScene() {
       data.settings,
       env,
       mode === 'drive' ? activeScale : data.settings.renderScale,
+      mode === 'drive' && cameraIndex < 2 ? c.speed : 0,
     );
     return;
   }
@@ -1327,7 +1337,7 @@ async function boot() {
     renderer.info.autoReset = false;
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+    renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     const gl = renderer.getContext(),
       info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -1339,6 +1349,7 @@ async function boot() {
       data.settings.quality = 'low';
     world = await environment(renderer, camera, data.settings);
     others = convoy(world.scene);
+    guide = guidance(world.scene);
     trails = tyreEffects(world.scene);
     model = vehicle(c.spec, data.paints[c.spec.id]);
     world.scene.add(model.root);
