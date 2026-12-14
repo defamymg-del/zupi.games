@@ -33,68 +33,6 @@ export function noise(seed) {
     );
   };
 }
-export function groundTexture(type) {
-  const road = type === 'road',
-    grass = type === 'grass',
-    random = rng(774),
-    f = noise(251);
-  return painted(512, road ? 1024 : 512, (g, w, h) => {
-    const raw = g.createImageData(w, h),
-      p = raw.data;
-    for (let i = 0; i < w * h; i++) {
-      let x = i % w,
-        y = Math.floor(i / w),
-        u = x / w,
-        v = y / h;
-      const stone =
-        f(u * 16, v * 16, 16) * 10 +
-        f(u * 64, v * 64, 64) * 9 +
-        f(u * 256, v * 256, 256) * 16 +
-        (random() - 0.5) * 36;
-      const patch = f(u * 4, v * 4, 4) + 0.48 * f(u * 8, v * 8, 8);
-      const axle = Math.min(
-        Math.abs(u - 0.173),
-        Math.abs(u - 0.323),
-        Math.abs(u - 0.677),
-        Math.abs(u - 0.827),
-      );
-      let channel = road
-        ? 8 * patch + stone - 12 * Math.exp(-780 * axle ** 2) + 12 * Math.exp(-Math.min(u, 1 - u) * 30)
-        : stone + 47 * patch;
-      const base = road ? [64, 65, 66] : grass ? [151 + patch * 37, 144, 88 - patch * 7] : [160, 135, 102];
-      for (let j = 0; j < 3; j++) p[4 * i + j] = base[j] + channel;
-      p[4 * i + 3] = 255;
-    }
-    g.putImageData(raw, 0, 0);
-    if (road) {
-      for (let j = 0; j < 11; j++) {
-        let x = random() * w,
-          y = random() * h;
-        g.beginPath();
-        g.moveTo(x, y);
-        for (let i = 0; i < 13; i++) g.lineTo((x += random() * 13 - 5), (y += random() * 12));
-        g.strokeStyle = '#1515115a';
-        g.lineWidth = 0.4 + random();
-        g.stroke();
-      }
-      for (let i = 0; i < 5800; i++) {
-        let x = random() ** 3 * 40;
-        g.fillStyle = random() > 0.5 ? '#b8a38267' : '#29242191';
-        g.fillRect(random() < 0.5 ? x : w - x, random() * h, random() * 2, random() * 1.5);
-      }
-    } else if (grass) {
-      for (let i = 0; i < 31000; i++) {
-        let x = random() * w,
-          y = random() * h;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + random() * 5 - 2, y - random() * 5);
-        g.strokeStyle = random() < 0.5 ? '#422e1770' : '#fffcae6d';
-        g.stroke();
-      }
-    }
-  });
-}
 export function skyNoise() {
   const f = noise(936);
   const map = painted(512, 512, (g, w, h) => {
@@ -170,48 +108,76 @@ export function foliageAtlas() {
         g.stroke();
       }
       if (k === 3) {
-        for (let j = 0; j < 210; j++) {
-          let x = (rand() - 0.5) * 208,
-            l = rand() ** 2 * 755 + 70;
+        // Low rosemary, seed heads and individually tapered straw.
+        for (let i = 0; i < 380; i++) {
+          const x = (rand() - 0.5) * 298,
+            dx = x * 0.39 + rand() * 105 - 52,
+            top = -(90 + rand() ** 1.8 * 830) * (1 - 0.0018 * Math.abs(x));
+          let hue = rand() * 29 + 52;
           g.beginPath();
-          g.moveTo(x, 10);
-          g.quadraticCurveTo(x, -l * 0.5, x * 1.65 + rand() * 138 - 69, -l);
-          g.lineWidth = 1 + rand() * 6;
-          g.strokeStyle = ['#7b723c', '#9f8c56', '#acad61', '#555730', '#baa377'][j % 5];
-          g.stroke();
+          g.moveTo(x, 25);
+          g.quadraticCurveTo(x + dx * 0.22, top * 0.6, x + dx, top);
+          g.quadraticCurveTo(x + dx * 0.18 - 6, top * 0.6, x - 12, 25);
+          g.fillStyle = 'hsl(' + hue + ',37%,' + (18 + rand() * 38) + '%)';
+          g.fill();
+          if (i % 5 === 1) {
+            g.fillStyle = i % 3 ? '#dfc483' : '#cfac58';
+            for (let j = 0; j < 7; j++) {
+              g.beginPath();
+              g.ellipse(
+                x + dx + (j % 2 ? 7 : -7) - dx * j * 0.018,
+                top + j * 10,
+                5,
+                14,
+                dx * 0.002 + (j % 2 ? 0.58 : -0.58),
+                0,
+                Math.PI * 2,
+              );
+              g.fill();
+            }
+          }
         }
       } else {
-        let slender = k === 2,
-          tx = (rand() - 0.5) * 33;
-        branch(0, 14, tx, -556, slender ? 16 : 21);
-        branch(2, 0, tx * 0.7, -225, slender ? 23 : 30);
-        let groups = [];
-        for (let j = 0; j < (slender ? 160 : 65); j++) {
-          const a = rand() * Math.PI * 2,
-            r = Math.sqrt(rand()),
-            y = slender ? -rand() * 864 - 72 : -670 + Math.sin(a) * r * (k === 0 ? 135 : 207);
-          let x = slender ? (rand() - 0.5) * 260 * (1 + y / 1024) ** 0.55 : Math.cos(a) * r * 184;
-          if (!slender && j % 3 === 0) branch(tx, -340 - rand() * 135, x, y, 6 + rand() * 6);
-          groups.push({ x, y, r: slender ? 20 + rand() * 26 : 34 + rand() * 32 });
+        const slender = k === 2,
+          tx = (rand() - 0.5) * 32;
+        branch(0, 14, tx, -590, slender ? 16 : 21);
+        branch(2, 0, tx * 0.7, -235, slender ? 23 : 30);
+        const groups = [];
+        for (let j = 0; j < (slender ? 30 : 17); j++) {
+          const x = slender ? (rand() - 0.5) * 96 : (j / 16 - 0.5) * 364;
+          const y = slender ? -112 - j * 27 : -780 + (k ? 186 : 112) * (x / 185) ** 2 + rand() * 101;
+          const breadth = slender ? 76 * (1 + y / 1050) : 42;
+          const stem = slender ? y + 145 : -270 - rand() * 186;
+          branch(tx, stem, x * 0.84, y + 79, slender ? 5 : 7 + rand() * 6);
+          for (let a = 0; a < 6; a++) {
+            const cx = slender ? x * 0.35 + (rand() - 0.5) * breadth * 2 : x + (rand() - 0.5) * 60;
+            const cy = y - rand() * (slender ? 40 : 78);
+            branch(x * 0.84, y + 79, cx, cy, 3 + rand() * 3);
+            groups.push({ cx, cy, r: breadth * 0.35 + 17 + rand() * 17 });
+          }
         }
-        groups.sort((a, b) => b.y - a.y);
-        for (let { x, y, r } of groups) {
-          let lum = 13 + rand() * 11 - (7 * x) / 256;
-          for (let j = 0; j < 17; j++) {
-            const a = rand() * 6.28,
-              dx = x + Math.sin(a) * r * 0.77,
-              dy = y + Math.cos(a) * r;
-            const light = lum + rand() * 9 - ((dy - y) / r) * 10;
-            g.fillStyle = 'hsl(' + (slender ? 95 : 76 + rand() * 17) + ',30%,' + light + '%)';
-            g.beginPath();
-            g.ellipse(dx, dy, r * 0.29, r * 0.48, rand(), 0, 6.29);
-            g.fill();
-            for (let m = 0; m < 36; m++) {
-              const px = dx + (rand() - 0.5) * r * 0.94,
-                py = dy + (rand() - 0.5) * r * 1.35;
+        groups.sort((a, b) => b.cy - a.cy);
+        for (const { cx, cy, r } of groups) {
+          const hue = (slender ? 103 : 82) + rand() * 17;
+          const light = 14 + rand() * 11 - (5 * cx) / 256 + (slender ? 0 : Math.max(0, -cy - 675) * 0.049);
+          for (let t = 0; t < 45; t++) {
+            let a = rand() * Math.PI * 2,
+              d = Math.sqrt(rand()),
+              x = cx + Math.cos(a) * d * r * 0.82,
+              y = cy + Math.sin(a) * d * r;
+            let l = light - ((y - cy) / r) * 10 + rand() * 7;
+            for (let q = 0; q < 14; q++) {
+              const u = x + (rand() - 0.5) * 28,
+                v = y + (rand() - 0.5) * 22;
               g.fillStyle =
-                'hsl(' + (slender ? 96 : 74 + rand() * 23) + ',32%,' + (light + rand() * 13 - 5) + '%)';
-              g.fillRect(px, py, 1 + rand() * 5, 3 + rand() * 8);
+                'hsl(' +
+                Math.floor(hue - 11 * rand()) +
+                ',33%,' +
+                Math.max(7, Math.round(l + rand() * 15 - 9)) +
+                '%)';
+              g.beginPath();
+              g.ellipse(u, v, 1.9 + rand() * 3.5, 4 + rand() * 7, rand() * 2.2 - 1.1, 0, Math.PI * 2);
+              g.fill();
             }
           }
         }

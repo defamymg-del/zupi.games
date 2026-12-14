@@ -1,4 +1,4 @@
-# ZUPI Horizon 0.4 · Costa de Ámbar
+# ZUPI Horizon 0.5 · Costa de Ámbar
 
 Versión jugable individual para revisión. La publicación del catálogo principal se mantiene separada de esta rama. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
 
@@ -13,6 +13,15 @@ Desde esta carpeta, ejecuta `npm install`, `npm run build` y `npm test`. Para ej
 ## Controles
 
 W o flecha arriba acelera. S o flecha abajo frena y después da marcha atrás. A y D giran. Espacio activa el freno de mano. C alterna entre seis cámaras, L enciende las luces y R recupera el coche. M abre el mapa. Esc abre la pausa. Q y E permiten cambiar de marcha en modo manual. El mando usa gatillos y joystick. Hay botones táctiles. El modo foto permite orbitar, acercarse y exportar una imagen PNG.
+
+## Texturas de la versión 0.5
+
+- La carretera usa un mapa de 1024 × 2048 y la tierra y la hierba usan 1024 × 1024 cada una. La superficie combina grietas, áridos, desgaste en las rodadas y grava en las cunetas. En el campo se mezclan dos escalas de vegetación y se introducen zonas secas y arena cerca de la costa. Se mantiene la carga por sectores.
+- Bajo el pórtico del Festival Ámbar hay una línea a cuadros. Las posiciones numeradas y las marcas de goma se integran en el material de la calzada y reaccionan a la iluminación y la lluvia. Son señalización del recinto. Las pruebas siguen siendo contrarrelojes individuales.
+- Se han renovado el atlas de árboles y hierbas, la corteza de las palmeras, las hojas y los paños de cristal de edificios y pabellones. Los troncos y copas de los árboles lejanos siguen usando planos cruzados.
+- Los neumáticos del coche del jugador llevan surcos y relieve. La capa de reflejos de la vista exterior usa grano en la pintura y pequeñas gotas que alteran el reflejo de los cristales y la chapa. Se requiere Medio o superior con Reflejos del coche activado. Elige Lluvia y deja que se moje el coche. Las gotas son una textura adherida a las superficies, sin simulación de fluidos.
+- El generador de texturas admite una lista opcional de mapas, por ejemplo `node bake.mjs grass earth road trees`. Los cinco archivos WebP suman menos de 2 MiB en disco. La memoria gráfica necesaria es mayor porque el navegador los descomprime y genera niveles de detalle. La descarga autónoma pesa unos 3 MB.
+- Solo cambia la versión de Horizon en el archivo común del catálogo. La versión 0.5 conserva el formato y la clave de la partida anterior, sin modificar otros juegos.
 
 ## Cómo probar el cambio visual de la versión 0.4
 
@@ -55,11 +64,13 @@ El adaptador del catálogo monta el juego en un iframe y transmite las órdenes 
 
 ## Pruebas y límites
 
-Las 21 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. También cubren migración, personalización por coche, importación y rasante de cruces. Las seis pruebas de óptica comprueban la carga de ajustes antiguos, la frecuencia de los reflejos, la restauración de la escena ante errores, el reparto de la captura cúbica y la reducción y recuperación de la escala dinámica.
+Las 24 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. También cubren migración, personalización por coche, importación y rasante de cruces. Las seis pruebas de óptica comprueban la carga de ajustes antiguos, la frecuencia de los reflejos, la restauración de la escena ante errores, el reparto de la captura cúbica y la reducción y recuperación de la escala dinámica.
 
-En Chromium se probaron el cambio de coche, la importación de una partida de prueba con la estructura antigua, la personalización por vehículo, la carga en el catálogo, la copia autónoma, la aceleración, el cambio de pintura, la escritura del guardado aislado y el comienzo de la cuenta atrás. En la 0.4 se compararon vistas exteriores con la misma cámara en la 0.3 y la 0.4 bajo lluvia y se revisaron las vistas de atardecer y noche. Las capturas con avance controlado de fotogramas solo sirven para comparar el aspecto visual.
+Las tres pruebas de texturas comprueban la decodificación y el tamaño de los WebP, las capas de gotas y pintura, la señalización y el relieve del neumático.
 
-El navegador de pruebas utilizó SwiftShader por software. En calidad Baja a 800 × 450, el contador de la copia autónoma indicó 2 FPS en una muestra al comenzar a conducir. La escena inicial registró 139 054 triángulos. La muestra es corta y la renderización por software es demasiado lenta para evaluar la conducción normal. No se han medido FPS sostenidos con GPU física. La prueba vertical de la 0.3 a 390 × 844 muestra el diseño del garaje en una ventana de Chromium y no garantiza rendimiento en un móvil real.
+En Chromium se probaron el cambio de coche, la importación de una partida de prueba con la estructura antigua, la personalización por vehículo, la carga en el catálogo, la copia autónoma, la aceleración, el cambio de pintura, la escritura del guardado aislado y el comienzo de la cuenta atrás. En la 0.5 se comparó la misma escena de la 0.4 con cámara exterior y de capó. Se revisó la pista en seco y con lluvia. Los cambios de clima, escala de imagen y cuenta atrás se probaron tanto en el archivo autónomo como en el catálogo local. Las capturas con avance controlado de fotogramas solo sirven para comparar el aspecto visual.
+
+El navegador de pruebas utilizó SwiftShader por software. En calidad Baja a 800 × 450, el contador de la copia autónoma indicó 6 FPS en una muestra al comenzar a conducir en la 0.5. La escena inicial registró 139 054 triángulos. La muestra es corta y la renderización por software es demasiado lenta para evaluar la conducción normal. No se han medido FPS sostenidos con GPU física. La prueba vertical de la 0.3 a 390 × 844 muestra el diseño del garaje en una ventana de Chromium y no garantiza rendimiento en un móvil real.
 
 ## Pendiente antes de una publicación completa
 

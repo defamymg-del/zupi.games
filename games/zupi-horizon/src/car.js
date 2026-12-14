@@ -1,3 +1,4 @@
+import { rubber } from './finishes.js';
 import { cockpit } from './cockpit.js';
 import { finishKit, runningGear } from './atelier.js';
 import * as T from 'three';
@@ -776,6 +777,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
     : null;
   if (detail) batch(steering);
   const gear = detail ? runningGear(canvasMap) : null;
+  const tread = detail ? rubber() : dark;
   const wheels = [];
   for (const side of [-1, 1])
     for (const front of [-1, 1]) {
@@ -802,7 +804,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
           contour.map(([r, y]) => new T.Vector2(r, y)),
           detail ? 44 : 16,
         ),
-        dark,
+        tread,
         spin,
       );
       tyre.rotation.z = -PI / 2;

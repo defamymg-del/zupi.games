@@ -1,3 +1,4 @@
+import { gridMap, clearcoatMap } from './finishes.js';
 import * as T from 'three';
 import { rideHeight } from './world.js';
 import { painted, rng } from './materials.js';
@@ -36,6 +37,7 @@ export function roadFinish(mat, clouds) {
     wetLevel: { value: 0 },
     elapsed: { value: 0 },
     grit: { value: detail },
+    raceGrid: { value: gridMap() },
     pools: { value: clouds },
     mirrorFrame: { value: null },
     mirrorVP: { value: new T.Matrix4() },
@@ -53,7 +55,7 @@ export function roadFinish(mat, clouds) {
     shader.fragmentShader =
       `
    varying vec3 pavement;
-   uniform sampler2D grit,pools,mirrorFrame,lampMap;uniform float darkness;
+   uniform sampler2D grit,pools,mirrorFrame,lampMap,raceGrid;uniform float darkness;
    uniform mat4 mirrorVP;
    uniform vec4 plane;
    uniform float wetLevel,elapsed,mirrorOn;
@@ -71,7 +73,16 @@ export function roadFinish(mat, clouds) {
     float mask=texture2D(pools,p*vec2(.027,.043)).r*.75+weather*.25;
     float puddle=smoothstep(.43,.58,mask+.025*(chips.b-.5))*wetLevel;
     float grain=(chips.b-.48)*detailFade;
-    float albedo=1.+grain*.73+(weather-.5)*.49;
+    float albedo=1.+grain*.61+(weather-.5)*.48;
+    vec2 gridUV=vec2(.5+(p.y-420.-.029*(p.x+100.))/16.,(-p.x-50.)/64.);
+    vec3 inlay=texture2D(raceGrid,clamp(gridUV,.0,1.)).rgb;
+    inlay*=smoothstep(.0,.018,min(gridUV.y,1.-gridUV.y));
+    float ink=smoothstep(.21,.57,.53+grain+.69*(weather-.5));
+    float stripe=clamp(inlay.r+inlay.g,0.,1.)*(.38+.53*ink);
+    vec3 pigment=mix(vec3(.64,.62,.56),vec3(.48,.72,.063),inlay.g);
+    diffuseColor.rgb=mix(diffuseColor.rgb,pigment,stripe)*(1.-.53*inlay.b);
+    float wheel=abs(abs(vMapUv.x-.5)-.25)-.071;
+    float roll=exp(-2650.*wheel*wheel)*(.65+.35*weather);
     diffuseColor.rgb*=albedo*(1.-puddle*.33);
    `,
         )
@@ -79,14 +90,14 @@ export function roadFinish(mat, clouds) {
           '#include <roughnessmap_fragment>',
           `
     #include <roughnessmap_fragment>
-    roughnessFactor=clamp(roughnessFactor+.16*grain+(weather-.5)*.21-puddle*.32,.085,.93);
+    roughnessFactor=clamp(roughnessFactor+.23*grain+(weather-.5)*.31-puddle*.31-.094*roll-.071*inlay.b+.073*stripe,.085,.93);
    `,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
     #include <normal_fragment_maps>
-    vec2 bump=(chips.xy-.5)*(.195-.158*puddle)*detailFade;
+    vec2 bump=(chips.xy-.5)*(.254-.219*puddle)*detailFade;
     normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
    `,
         )
@@ -108,7 +119,7 @@ export function roadFinish(mat, clouds) {
      vec3 reflectCol=texture2D(mirrorFrame,uv).rgb*.5;
      reflectCol+=.25*(texture2D(mirrorFrame,uv+vec2(.0008,spread)).rgb+texture2D(mirrorFrame,uv-vec2(.0008,spread)).rgb);
      float f=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-     outgoingLight=mix(outgoingLight,reflectCol,clamp(factor*(.068+.41*f+.28*puddle),0.,.84));
+     outgoingLight=mix(outgoingLight,reflectCol,clamp(factor*(.068+.41*f+.28*puddle)*(1.-.46*stripe),0.,.84));
     }
     #include <opaque_fragment>
    `,
@@ -118,6 +129,7 @@ export function roadFinish(mat, clouds) {
     u,
     dispose() {
       detail.dispose();
+      u.raceGrid.value.dispose();
     },
   };
 }
@@ -194,22 +206,43 @@ export function roadMirror() {
 }
 
 function carFinish(mat, probe, glass) {
-  mat.customProgramCacheKey = () => (glass ? 'horizon-window-v4' : 'horizon-varnish-v4');
+  mat.customProgramCacheKey = () => (glass ? 'horizon-window-v5' : 'horizon-varnish-v5');
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { localSky: probe.sky, localWeight: probe.weight });
+    Object.assign(shader.uniforms, {
+      localSky: probe.sky,
+      localWeight: probe.weight,
+      coatGrain: probe.detail,
+      coatRain: probe.rain,
+    });
+    shader.vertexShader =
+      'varying vec3 panelPosition;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\npanelPosition=position;',
+      );
     shader.fragmentShader =
-      'uniform samplerCube localSky;uniform float localWeight;\n' +
+      'varying vec3 panelPosition;uniform sampler2D coatGrain;uniform samplerCube localSky;uniform float localWeight,coatRain;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
     if(localWeight>.001){
+     vec2 localUV=vec2(panelPosition.x+.57*panelPosition.y,panelPosition.z-.92*panelPosition.y)*1.61;
+     vec4 finish=texture2D(coatGrain,localUV);
+     float fade=1.-smoothstep(3.,10.,length(vViewPosition));
+     float bead=finish.a*coatRain*fade;
+     vec2 facet=(finish.rg-.5)*bead;
+     vec3 clearNormal=normalize(normal+vec3(facet*.91,0.));
      vec3 glance=normalize(vViewPosition);
-     vec3 worldRay=inverseTransformDirection(reflect(-glance,normal),viewMatrix);
+     vec3 worldRay=inverseTransformDirection(reflect(-glance,clearNormal),viewMatrix);
      float fres=pow(1.-clamp(dot(glance,normal),0.,1.),4.);
      float clear=${glass ? '1.' : '1.-smoothstep(.22,.68,roughnessFactor)'};
      vec3 nearColour=textureCube(localSky,worldRay).rgb;
      float strength=localWeight*clear*${glass ? '(.33+.38*fres)' : '(.115+.53*fres)'};
+     float fleck=(finish.b-.5)*fade*clear;
+     outgoingLight*=1.+fleck*.38;
      outgoingLight=outgoingLight*(1.-strength*.7)+nearColour*strength*1.3;
+     outgoingLight+=nearColour*(.27*bead+max(.0,facet.y)*1.8);
+     outgoingLight*=1.-.39*max(.0,-facet.y);
     }
     #include <opaque_fragment>
   `,
@@ -221,6 +254,8 @@ function carFinish(mat, probe, glass) {
 // surroundings for the sharp clear coat, amortising updates over six frames.
 export function bodyProbe() {
   const sky = { value: null },
+    detail = { value: null },
+    rain = { value: 0 },
     weight = { value: 0 };
   let target,
     cube,
@@ -234,6 +269,8 @@ export function bodyProbe() {
   function update(renderer, world, model, car, settings, time, env, photo) {
     weight.value = 0;
     if (settings.quality === 'low' || !settings.reflections || car.interior) return;
+    detail.value ??= clearcoatMap();
+    rain.value = env.wet;
     const size = settings.quality === 'medium' ? 96 : settings.quality === 'high' ? 144 : 224;
     if (!target || target.width !== size) {
       target?.dispose();
@@ -249,7 +286,7 @@ export function bodyProbe() {
     if (vehicle !== model) {
       vehicle = model;
       for (const mat of [model.paint, model.glass]) {
-        carFinish(mat, { sky, weight }, mat === model.glass);
+        carFinish(mat, { sky, weight, detail, rain }, mat === model.glass);
         mat.needsUpdate = true;
       }
     }
@@ -302,6 +339,7 @@ export function bodyProbe() {
     weight,
     update,
     dispose() {
+      detail.value?.dispose();
       target?.dispose();
     },
   };

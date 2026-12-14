@@ -1,3 +1,4 @@
+import { verge, glazing } from './finishes.js';
 import { swell } from './atmosphere.js';
 import { roadFinish } from './optics.js';
 import * as T from 'three';
@@ -19,11 +20,14 @@ export async function environment(renderer, camera, settings) {
       const tex = await loader.loadAsync(HORIZON_TEXTURES?.[name] ?? './textures/' + name + '.webp');
       if (name !== 'clouds') tex.colorSpace = T.SRGBColorSpace;
       if (name !== 'trees') tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.anisotropy = name === 'trees' ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      tex.anisotropy = Math.min(
+        name === 'trees' ? 2 : economy ? 4 : 8,
+        renderer.capabilities.getMaxAnisotropy(),
+      );
       return tex;
     }),
   );
-  groundMap.repeat.set(18, 18);
+  groundMap.repeat.set(29, 29);
   const plant = planting(trees),
     updateSky = horizon(scene, clouds, economy);
   const env = reflectionProbe();
@@ -47,6 +51,7 @@ export async function environment(renderer, camera, settings) {
   let randomSeed = 7881;
   const rand = () => (randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const landMat = new T.MeshLambertMaterial({ map: groundMap, vertexColors: true });
+  verge(landMat, clouds, earthMap);
   const asphalt = new T.MeshStandardMaterial({
     map: roadMap,
     color: '#dad9da',
@@ -190,7 +195,7 @@ export async function environment(renderer, camera, settings) {
         z = pos.getZ(i) + sz * TILE,
         h = height(x, z);
       pos.setXYZ(i, x, h - 0.082 * T.MathUtils.smoothstep(12 - nearest(x, z).distance, 1, 6), z);
-      let c = new T.Color(z > 640 ? '#fff1c8' : h > 35 ? '#a29281' : '#a2ad80');
+      let c = new T.Color(z > 640 ? '#fff1c8' : h > 35 ? '#c1ab90' : '#e1e2bd');
       let noise = Math.sin(x * 0.17 + z * 0.13) * 0.042 + Math.sin(z * 0.093) * 0.061;
       c.offsetHSL(0, 0, noise);
       cols.push(c.r, c.g, c.b);
@@ -208,10 +213,23 @@ export async function environment(renderer, camera, settings) {
   const materials = ['#e5d6bd', '#d5ba95', '#e9dfc9', '#a8b8b9'].map(
     (color) => new T.MeshStandardMaterial({ color, roughness: 0.88 }),
   );
-  const winMat = new T.MeshStandardMaterial({ color: '#294151', roughness: 0.3, metalness: 0.4 }),
+  const winMat = new T.MeshStandardMaterial({
+      map: glazing(),
+      color: '#d9e8f1',
+      roughness: 0.23,
+      metalness: 0.36,
+    }),
     roofMat = new T.MeshStandardMaterial({ color: '#ae735a', roughness: 1 });
   function box(parent, x, y, z, w, h, d, mat) {
     let m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+    if (mat === winMat) {
+      const uv = m.geometry.attributes.uv;
+      for (let j = 0; j < uv.count; j++) {
+        const face = Math.floor(j / 4);
+        const repeat = w < 2 ? 0.25 : face < 2 ? 1.5 : 3;
+        uv.setX(j, uv.getX(j) * repeat);
+      }
+    }
     m.position.set(x, y, z);
     m.castShadow = true;
     m.receiveShadow = true;

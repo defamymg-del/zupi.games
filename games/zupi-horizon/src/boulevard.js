@@ -1,3 +1,4 @@
+import { palmBark } from './finishes.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { height, obstacles, nearest, roads } from './world.js';
@@ -29,7 +30,14 @@ function fanTexture() {
         g.quadraticCurveTo(x + 21, 128 + j * l * 0.67, Math.min(w, x + 18 + l * 0.5), 128 + j * l);
         g.quadraticCurveTo(x + 31, 128 + j * l * 0.46, x + 7, 128);
         g.closePath();
-        g.fillStyle = 'hsl(' + (63 + random() * 27) + ',46%,' + (23 + random() * 22) + '%)';
+        const hue = 69 + random() * 31;
+        const light = 23 + random() * 17;
+        const grad = g.createLinearGradient(x, 128, x + 30, 128 + j * l);
+        grad.addColorStop(0, 'hsl(' + hue + ',36%,' + light * 0.61 + '%)');
+        grad.addColorStop(0.48, 'hsl(' + hue + ',39%,' + light + '%)');
+        grad.addColorStop(0.85, 'hsl(' + (hue - 5) + ',46%,' + (light + 9) + '%)');
+        grad.addColorStop(1, i % 6 ? '#999348' : '#bd9550');
+        g.fillStyle = grad;
         g.fill();
       }
     }
@@ -230,6 +238,15 @@ export function boulevard(scene, economy) {
   function breeze(mat, code) {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.seconds = clock;
+      // Print the pennant on both sides, readable in either direction.
+      if (mat === flag)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          T.ShaderChunk.map_fragment.replace(
+            'vMapUv',
+            '(gl_FrontFacing ? vMapUv : vec2(vMapUv.x,1.-vMapUv.y))',
+          ),
+        );
       shader.vertexShader =
         'uniform float seconds;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + code);
@@ -238,7 +255,14 @@ export function boulevard(scene, economy) {
   }
   breeze(fan, 'transformed.y+=.13*uv.x*uv.x*sin(seconds*2.3+instanceMatrix[3].x+position.z);');
   breeze(flag, 'transformed.z+=.13*uv.y*sin(position.y*3.1+seconds*3.+position.x*.2);');
-  const wood = new T.MeshLambertMaterial({ color: '#855f42' });
+  const bark = palmBark();
+  bark.repeat.set(1, 4);
+  const wood = new T.MeshLambertMaterial({
+    map: bark,
+    emissive: '#775538',
+    emissiveMap: bark,
+    emissiveIntensity: 0.42,
+  });
   const sets = [false, true].map((far) => {
     const parts = [
       new T.InstancedMesh(trunk(far), wood, saplings.length),
@@ -362,6 +386,7 @@ export function boulevard(scene, economy) {
       stream(c);
       clock.value = time;
       fan.color.setScalar(0.06 + day * 0.99);
+      wood.emissiveIntensity = day * 0.64;
       flag.color.setScalar(0.45 + day * 0.55);
       bright.color.setScalar(0.94 + 2.6 * (1 - day));
     },
