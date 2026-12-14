@@ -1,3 +1,6 @@
+import { resolutionController } from './adaptive.js';
+import { film } from './film.js';
+import { roadMirror, bodyProbe } from './optics.js';
 import { studio } from './studio.js';
 import { rearView } from './cockpit.js';
 import * as T from 'three';
@@ -18,6 +21,7 @@ let renderer,
   world,
   model,
   composer,
+  grading,
   orbit,
   sound = new Sound(),
   data = load(),
@@ -55,7 +59,11 @@ const quality = {
   cinema: { ratio: 2, shadow: true, far: 2200, traffic: 10 },
 };
 const traffic = [];
-const rearCamera = rearView();
+const resolution = resolutionController();
+let activeScale = 1;
+const rearCamera = rearView(),
+  reflection = roadMirror(),
+  probe = bodyProbe();
 let repaintStudio = true;
 let trails,
   showroom,
@@ -91,6 +99,12 @@ function updatePaint() {
 function applyQuality() {
   const q = quality[data.settings.quality] || quality.medium;
   renderer.shadowMap.enabled = q.shadow;
+  const mapSize = ['high', 'ultra', 'cinema'].includes(data.settings.quality) ? 2048 : 1024;
+  if (world.sun.shadow.mapSize.x !== mapSize) {
+    world.sun.shadow.mapSize.set(mapSize, mapSize);
+    world.sun.shadow.map?.dispose();
+    world.sun.shadow.map = null;
+  }
   camera.far = q.far;
   camera.fov = data.settings.fov || 60;
   camera.updateProjectionMatrix();
@@ -558,6 +572,12 @@ function button(label, parent, fn, primary = false) {
   b.onclick = fn;
   return b;
 }
+function effectAvailability() {
+  const low = data.settings.quality === 'low';
+  for (const field of document.querySelectorAll('#panel [data-graphics]')) {
+    field.disabled = low || (field.dataset.graphics === 'film' && !data.settings.cinematic);
+  }
+}
 function setting(label, key, type, values) {
   const row = el('label', label, $('panel'), 'setting'),
     control = el(type === 'select' ? 'select' : 'input', null, row);
@@ -571,9 +591,18 @@ function setting(label, key, type, values) {
     control.min = values[0];
     control.max = values[1];
     control.step = values[2];
+    if (key === 'renderScale' || key === 'detailStrength') {
+      const output = el('output', null, row);
+      control.oninput = () => (output.textContent = Math.round(+control.value * 100) + ' %');
+    }
   }
   if (type === 'checkbox') control.checked = !!data.settings[key];
   else control.value = data.settings[key];
+  if (['reflections', 'wetReflections', 'cinematic'].includes(key)) control.dataset.graphics = 'lighting';
+  if (['contactShadows', 'sunRays', 'renderScale', 'detailStrength', 'adaptiveFps'].includes(key))
+    control.dataset.graphics = 'film';
+  control.dataset.key = key;
+  control.oninput?.();
   control.onchange = () => {
     data.settings[key] =
       type === 'checkbox' ? control.checked : type === 'range' ? +control.value : control.value;
@@ -582,6 +611,9 @@ function setting(label, key, type, values) {
       makeTraffic();
     }
     if (key === 'quality' || key === 'fov') applyQuality();
+    if (key === 'quality' || key === 'cinematic') effectAvailability();
+    if (key === 'weather' || key === 'hour')
+      for (const b of document.querySelectorAll('.looks button')) b.setAttribute('aria-pressed', 'false');
     persist();
   };
 }
@@ -751,11 +783,46 @@ function renderPanel() {
       ['ultra', 'Ultra'],
       ['cinema', 'Cinemático'],
     ]);
+    const looks = el('div', null, p, 'looks');
+    for (const [name, hour, weather] of [
+      ['Mediodía', 13, 'clear'],
+      ['Atardecer', 17.2, 'clear'],
+      ['Lluvia', 17.2, 'rain'],
+      ['Noche', 21, 'clear'],
+    ]) {
+      const b = button(name, looks, () => {
+        data.settings.hour = hour;
+        data.settings.weather = weather;
+        p.querySelector('[data-key=hour]').value = hour;
+        p.querySelector('[data-key=weather]').value = weather;
+        for (const other of looks.children) other.setAttribute('aria-pressed', String(other === b));
+        persist();
+      });
+      b.setAttribute(
+        'aria-pressed',
+        String(data.settings.hour === hour && data.settings.weather === weather),
+      );
+    }
     setting('Campo de visión', 'fov', 'range', [45, 90, 1]);
+    setting('Reflejos del coche · Medio o superior', 'reflections', 'checkbox');
+    setting('Reflejos en la lluvia · Medio o superior', 'wetReflections', 'checkbox');
+    setting('Realismo cinematográfico · Medio o superior', 'cinematic', 'checkbox');
+    setting('Resolución dinámica · Cine', 'adaptiveFps', 'select', [
+      ['0', 'Fija'],
+      ['30', 'Objetivo 30 FPS'],
+      ['60', 'Objetivo 60 FPS'],
+      ['120', 'Objetivo 120 FPS'],
+      ['144', 'Objetivo 144 FPS'],
+    ]);
+    setting('Escala máxima · Cine', 'renderScale', 'range', [0.55, 1, 0.05]);
+    setting('Nitidez · Cine', 'detailStrength', 'range', [0, 1, 0.05]);
+    setting('Sombras de contacto · Cine', 'contactShadows', 'checkbox');
+    setting('Rayos solares · Cine', 'sunRays', 'checkbox');
+    effectAvailability();
     setting('Bloom', 'bloom', 'checkbox');
     setting('Sonido', 'volume', 'range', [0, 1, 0.05]);
     setting('Radio original', 'radio', 'range', [0, 1, 0.05]);
-    setting('Hora del día', 'hour', 'range', [0, 23, 0.5]);
+    setting('Hora del día', 'hour', 'range', [0, 23.9, 0.1]);
     setting('Clima', 'weather', 'select', [
       ['clear', 'Despejado'],
       ['rain', 'Lluvia / asfalto mojado'],
@@ -878,6 +945,9 @@ function updateHUD() {
     drift > 0 ? 'DRIFT ' + Math.floor(drift) : '',
     c.damage > 1 ? 'DAÑOS ' + Math.round(c.damage) + '%' : '',
     data.settings.fps ? fps + ' FPS' : '',
+    data.settings.fps && data.settings.cinematic && data.settings.quality !== 'low'
+      ? Math.round(activeScale * 100) + ' %'
+      : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -905,12 +975,14 @@ function animate(ms) {
     dt = Math.min(0.06, elapsed);
   last = ms;
   clock += dt;
+  activeScale = resolution.sample(elapsed, data.settings, mode === 'drive');
   frames++;
   frameTime += elapsed;
   if (frameTime > 0.8) {
     fps = Math.round(frames / frameTime);
     frames = frameTime = 0;
   }
+  renderer.info.reset();
   const inp = input();
   let before = previous || { ...c };
   if (mode === 'drive') {
@@ -955,6 +1027,7 @@ function animate(ms) {
   if (mode === 'menu' && tab === 'garage') {
     orbit.enabled = false;
     showroom ??= studio();
+    probe.weight.value = 0;
     model.cabin.glints.visible = model.cabin.mirrorBody.visible = false;
     if (repaintStudio) {
       showroom.render(renderer, model, c, garageAngle);
@@ -981,6 +1054,16 @@ function animate(ms) {
   display.route = path;
   display.destination = destination;
   model.update(display, mode === 'drive' ? dt : 0, lights || env.hour < 7 || env.hour > 18);
+  probe.update(renderer, world, model, display, data.settings, clock, env, mode === 'photo');
+  reflection.update(
+    renderer,
+    world,
+    camera,
+    display,
+    data.settings.wetReflections ? env.wet : 0,
+    data.settings.quality,
+    clock,
+  );
   rearCamera.update(
     renderer,
     world.scene,
@@ -990,6 +1073,28 @@ function animate(ms) {
     dt,
   );
   sound.update(c, inp, data.settings, mode !== 'drive', dt);
+  drawScene();
+  if (toastClock > 0) {
+    toastClock -= dt;
+    if (toastClock <= 0) $('toast').classList.remove('on');
+  }
+  updateHUD();
+  if (!unobstructed || innerWidth < 900 || !matchMedia('(pointer:fine)').matches) drawMap($('mini'));
+  if ($('mapDialog').open) drawMap($('mapCanvas'), true);
+}
+function drawScene() {
+  if (data.settings.quality !== 'low' && data.settings.cinematic) {
+    grading ??= film(renderer);
+    grading.render(
+      world,
+      camera,
+      data.settings,
+      env,
+      mode === 'drive' ? activeScale : data.settings.renderScale,
+    );
+    return;
+  }
+  grading?.release();
   if (data.settings.bloom) {
     if (!composer) {
       composer = new EffectComposer(renderer);
@@ -999,13 +1104,6 @@ function animate(ms) {
     }
     composer.render();
   } else renderer.render(world.scene, camera);
-  if (toastClock > 0) {
-    toastClock -= dt;
-    if (toastClock <= 0) $('toast').classList.remove('on');
-  }
-  updateHUD();
-  if (!unobstructed || innerWidth < 900 || !matchMedia('(pointer:fine)').matches) drawMap($('mini'));
-  if ($('mapDialog').open) drawMap($('mapCanvas'), true);
 }
 async function boot() {
   try {
@@ -1015,6 +1113,7 @@ async function boot() {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     });
+    renderer.info.autoReset = false;
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.94;
@@ -1172,7 +1271,7 @@ async function boot() {
     map.onpointercancel = () => (press = null);
     $('photoExit').onclick = endPhoto;
     $('photoSave').onclick = () => {
-      renderer.render(world.scene, camera);
+      drawScene();
       $('view').toBlob((blob) => {
         if (!blob) return;
         const a = document.createElement('a');
@@ -1190,11 +1289,14 @@ async function boot() {
         stopped = true;
         sound.dispose();
         showroom?.dispose();
+        reflection.dispose();
+        probe.dispose();
         rearCamera.dispose();
         trails.dispose();
         world.dispose();
         model.dispose();
         composer?.passes.forEach((p) => p.dispose());
+        grading?.dispose();
         composer?.dispose();
         renderer.dispose();
       }
@@ -1212,6 +1314,7 @@ async function boot() {
       stats: () => ({
         fps,
         sectors: env.sectors,
+        sceneScale: grading && data.settings.cinematic && data.settings.quality !== 'low' ? activeScale : 1,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
       }),

@@ -1,4 +1,4 @@
-# ZUPI Horizon 0.3 · Costa de Ámbar
+# ZUPI Horizon 0.4 · Costa de Ámbar
 
 Versión jugable individual para revisión. La publicación del catálogo principal se mantiene separada de esta rama. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
 
@@ -13,6 +13,21 @@ Desde esta carpeta, ejecuta `npm install`, `npm run build` y `npm test`. Para ej
 ## Controles
 
 W o flecha arriba acelera. S o flecha abajo frena y después da marcha atrás. A y D giran. Espacio activa el freno de mano. C alterna entre seis cámaras, L enciende las luces y R recupera el coche. M abre el mapa. Esc abre la pausa. Q y E permiten cambiar de marcha en modo manual. El mando usa gatillos y joystick. Hay botones táctiles. El modo foto permite orbitar, acercarse y exportar una imagen PNG.
+
+## Cómo probar el cambio visual de la versión 0.4
+
+1. Abre Ajustes, elige Medio o superior y activa Realismo cinematográfico. Deja los dos tipos de reflejo activos. El perfil Bajo evita estas vistas y el filtro de cine.
+2. Pulsa Lluvia y vuelve al volante. El asfalto se moja gradualmente. Con el coche cerca del festival, observa las banderas sobre la calzada y las nubes en las ventanas. Prueba también Mediodía, Atardecer y Noche. Estos controles permiten cambiar la hora y el tiempo a voluntad. No hay un ciclo de 24 horas automático.
+3. En Resolución dinámica puedes elegir una frecuencia objetivo de 30, 60, 120 o 144 FPS. Por defecto la escala es fija. El ajuste dinámico usa los tiempos de fotograma durante la conducción, reduce la resolución 3D en pasos de 5 o 10 puntos porcentuales hasta el 55 % y vuelve a subirla con cuatro ventanas estables. La escala máxima sirve de techo. El modo foto usa siempre el valor máximo configurado. Mostrar FPS indica también qué porcentaje se está usando al conducir con cine.
+4. Si el rendimiento cae con lluvia, prueba a desactivar primero Reflejos en la lluvia. La conducción sobre mojado conserva su respuesta física. Luego puedes desactivar los reflejos de carrocería o las sombras de contacto de forma independiente.
+
+### Renderizado
+
+- El cielo combina nubes en movimiento, dispersión de la luz aproximada, sol, luna y estrellas. Cambian los tonos de las crestas montañosas y la niebla. El agua tiene oleaje animado y la lluvia usa trazos orientados en 3D. Las farolas del festival proyectan zonas de luz sobre el asfalto mediante una textura calculada a partir de sus posiciones.
+- La pintura y el cristal reciben reflejos del escenario con una cámara cúbica que excluye el propio coche. Se reparte la captura en seis fotogramas durante la conducción. Puede haber desfase al circular rápido. La captura inicial en modo foto puede actualizar las seis caras a la vez. El habitáculo y el garaje tienen su tratamiento de iluminación propio.
+- El asfalto combina grano, rugosidad, zonas de agua y una vista reflejada de la escena. El plano de reflexión sigue la pendiente bajo el coche y el efecto se atenúa a distancia y en cambios de rasante. No hay trazado de rayos. Los reflejos pueden perder precisión en pendientes pronunciadas.
+- El filtro WebGL 2 usa profundidad para sombras de contacto y rayos solares, suavizado de contornos, nitidez adaptada al contraste, bloom opcional y ajuste de color. Usa un búfer HDR de media precisión cuando está disponible. La reconstrucción espacial solo usa la imagen actual. No incluye NVIDIA DLSS, IA ni generación de fotogramas. No altera la resolución del HUD ni la frecuencia de la simulación.
+- Los ajustes ópticos se añaden a los datos locales de la versión 0.3 al leerlos. Se mantiene la misma clave de partida y el formato de exportación. La portada del catálogo se ha compuesto con una captura del juego bajo la lluvia. En el archivo compartido zupi.js solo cambia el identificador de versión de Horizon.
 
 ## Cambios de la versión 0.3
 
@@ -40,16 +55,16 @@ El adaptador del catálogo monta el juego en un iframe y transmite las órdenes 
 
 ## Pruebas y límites
 
-Las 15 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. Incluyen cuatro nuevas comprobaciones de migración, personalización por coche, importación de datos y rasante de cruces.
+Las 21 pruebas de Node comprueban aceleración y frenada, carreteras y rutas, compatibilidad del guardado y su respaldo, versiones futuras, índice espacial, dirección en los tres coches, bloqueo de salida, frenada por superficie, contacto de cuatro ruedas, impacto contra un obstáculo y restricciones de almacenamiento. También cubren migración, personalización por coche, importación y rasante de cruces. Las seis pruebas de óptica comprueban la carga de ajustes antiguos, la frecuencia de los reflejos, la restauración de la escena ante errores, el reparto de la captura cúbica y la reducción y recuperación de la escala dinámica.
 
-En Chromium se probaron el cambio de coche, la importación de una partida de prueba con la estructura antigua, la personalización por vehículo, la carga en el catálogo, la copia autónoma, la aceleración, el cambio de pintura, la escritura del guardado aislado y el comienzo de la cuenta atrás. Se revisaron capturas desde el exterior, el habitáculo y el modo foto. Las capturas con avance controlado de fotogramas solo sirven para comparar el aspecto visual.
+En Chromium se probaron el cambio de coche, la importación de una partida de prueba con la estructura antigua, la personalización por vehículo, la carga en el catálogo, la copia autónoma, la aceleración, el cambio de pintura, la escritura del guardado aislado y el comienzo de la cuenta atrás. En la 0.4 se compararon vistas exteriores con la misma cámara en la 0.3 y la 0.4 bajo lluvia y se revisaron las vistas de atardecer y noche. Las capturas con avance controlado de fotogramas solo sirven para comparar el aspecto visual.
 
-El navegador de pruebas utilizó SwiftShader por software. En calidad Baja a 800 × 450, el contador de la copia autónoma indicó entre 1 y 2 FPS durante el arranque y los primeros instantes de conducción. La escena inicial registró 139 054 triángulos. La muestra es corta y la renderización por software es demasiado lenta para evaluar la conducción normal. No se han medido FPS sostenidos con GPU física. La prueba vertical a 390 × 844 muestra el diseño del garaje en una ventana de Chromium y no garantiza rendimiento en un móvil real.
+El navegador de pruebas utilizó SwiftShader por software. En calidad Baja a 800 × 450, el contador de la copia autónoma indicó 2 FPS en una muestra al comenzar a conducir. La escena inicial registró 139 054 triángulos. La muestra es corta y la renderización por software es demasiado lenta para evaluar la conducción normal. No se han medido FPS sostenidos con GPU física. La prueba vertical de la 0.3 a 390 × 844 muestra el diseño del garaje en una ventana de Chromium y no garantiza rendimiento en un móvil real.
 
 ## Pendiente antes de una publicación completa
 
 1. Probar rendimiento sostenido en GPU de escritorio y móviles, consumo, entrada táctil y mandos físicos. Validar todas las carreras completas y más casos de colisión, recuperación, compra y recarga.
-2. Mejorar los detalles de ciudad y costa, la vegetación cercana, tráfico, ángulos independientes de retrovisores, reflejos dinámicos, interiores y variedad de carrocerías. Los tres vehículos comparten una base de malla. Los árboles no tienen ramas tridimensionales completas.
+2. Mejorar los detalles de ciudad y costa, la vegetación cercana, tráfico, ángulos independientes de retrovisores, precisión de reflejos en pendientes y al girar, interiores y variedad de carrocerías. Los tres vehículos comparten una base de malla. Los árboles no tienen ramas tridimensionales completas.
 3. Profundizar en la simulación física de suspensión, diferencial y neumáticos. Las asistencias son simplificadas. Ampliar circuitos, IA, eventos y modos. El mundo completo de 8 a 16 km² y la flota de más de 30 vehículos siguen pendientes.
 4. Implementar almacenamiento autenticado por usuario, independiente de la partida local.
 5. Conectar un servidor dedicado para salas, validación de recompensas, progreso y clasificaciones. Verificarlo con clientes independientes. No hay multijugador online ni clasificaciones globales en esta versión.

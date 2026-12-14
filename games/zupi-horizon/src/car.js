@@ -909,6 +909,7 @@ export function vehicle(spec, color = spec.color, traffic = false) {
     root,
     body,
     paint,
+    glass,
     rear,
     head,
     back,

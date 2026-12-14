@@ -163,6 +163,7 @@ export function boulevard(scene, economy) {
     saplings.push({ x, y, z, h, scale });
     solid(x, y, z, 0.32, h);
   }
+  const lamps = [];
   function lamp(x, z, s) {
     const y = height(x, z),
       h = 7.8;
@@ -172,6 +173,7 @@ export function boulevard(scene, economy) {
     beam([x, y + h + 0.35, z - s * 1.28], [x, y + h + 0.35, z - s * 2.53], 0.126, alloy);
     block(x, y + h + 0.31, z - s * 2.25, 0.42, 0.15, 1.23, iron);
     block(x, y + h + 0.224, z - s * 2.25, 0.35, 0.04, 1.05, bright);
+    lamps.push([x, z - s * 2.25, y + h + 0.18]);
     solid(x, y, z, 0.17, h);
   }
   function pennant(x, z, s) {
@@ -355,6 +357,7 @@ export function boulevard(scene, economy) {
     parts.forEach((p) => p.dispose());
   }
   return {
+    lamps,
     update(time, day, c) {
       stream(c);
       clock.value = time;

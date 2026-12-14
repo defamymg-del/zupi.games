@@ -1,3 +1,5 @@
+import { swell } from './atmosphere.js';
+import { roadFinish } from './optics.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { horizon } from './coast.js';
@@ -29,7 +31,8 @@ export async function environment(renderer, camera, settings) {
   obstacles.length = 0;
   const sun = new T.DirectionalLight('#fff0d6', 3.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  const shadowSize = ['high', 'ultra', 'cinema'].includes(settings.quality) ? 2048 : 1024;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.camera.left = -40;
   sun.shadow.camera.right = 40;
   sun.shadow.camera.top = 40;
@@ -50,6 +53,7 @@ export async function environment(renderer, camera, settings) {
     roughness: 0.78,
     metalness: 0.03,
   });
+  const surface = roadFinish(asphalt, clouds);
   const dirt = new T.MeshLambertMaterial({ map: earthMap, color: '#e3ccb1' });
   const marking = new T.MeshLambertMaterial({ color: '#dcd9c9' }),
     curb = new T.MeshLambertMaterial({ color: '#ad9b82' });
@@ -124,9 +128,55 @@ export async function environment(renderer, camera, settings) {
   );
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, -0.8, 2350);
+  swell(water, clouds, surface.u.elapsed, surface.u.darkness);
   scene.add(water);
   const promenade = boulevard(scene, economy);
   const sectors = new Map();
+  // Bake illumination footprints at the actual lamp positions, then blend them
+  // with the road BRDF as daylight fades. No per-lamp shadow maps are needed.
+  const pools = document.createElement('canvas');
+  pools.width = 1024;
+  pools.height = 256;
+  const poolCtx = pools.getContext('2d');
+  poolCtx.fillStyle = 'black';
+  poolCtx.fillRect(0, 0, 1024, 256);
+  for (const [x, z] of promenade.lamps) {
+    const u = 512 + x * 2.56,
+      v = 128 + (z - 410) * 2.56;
+    const glow = poolCtx.createRadialGradient(u, v, 0, u, v, 38);
+    glow.addColorStop(0, '#ffffff');
+    glow.addColorStop(0.4, '#848484');
+    glow.addColorStop(1, '#00000000');
+    poolCtx.fillStyle = glow;
+    poolCtx.fillRect(u - 39, v - 39, 78, 78);
+  }
+  const lampMap = new T.CanvasTexture(pools);
+  lampMap.flipY = false;
+  surface.u.lampMap.value = lampMap;
+  const glowGeo = new T.BufferGeometry();
+  glowGeo.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      promenade.lamps.flatMap(([x, z, y]) => [x, y, z]),
+      3,
+    ),
+  );
+  const halos = new T.Points(
+    glowGeo,
+    new T.ShaderMaterial({
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      uniforms: { brightness: surface.u.darkness },
+      vertexShader: `
+    void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(1150./max(1.,-p.z),3.,135.);}`,
+      fragmentShader: `uniform float brightness;void main(){float d=length(gl_PointCoord-.5)*2.;
+   gl_FragColor=vec4(1.,.823,.556,brightness*(.19*exp(-d*d*4.)+.7*exp(-d*d*67.))*(1.-smoothstep(.6,1.,d)));}
+   `,
+    }),
+  );
+  scene.add(halos);
+
   let visibleDist = 2;
   function sector(sx, sz) {
     randomSeed = ((sx * 73856093) ^ (sz * 19349663) ^ 8241) >>> 0;
@@ -288,17 +338,46 @@ export async function environment(renderer, camera, settings) {
   scene.add(farLand);
   let hour = settings.hour,
     wet = settings.weather === 'rain' ? 1 : 0;
-  const rainGeo = new T.BufferGeometry(),
-    rainArray = new Float32Array(500 * 3);
-  for (let i = 0; i < 500; i++) {
-    rainArray[i * 3] = (rand() - 0.5) * 70;
-    rainArray[i * 3 + 1] = rand() * 40;
-    rainArray[i * 3 + 2] = (rand() - 0.5) * 70;
+  const rainGeo = new T.BufferGeometry();
+  const drops = [];
+  // World-relative streaks. Anchor the field to the car but scroll the actual
+  // drop positions to avoid dragging them with the camera.
+  for (let i = 0; i < (economy ? 400 : 1550); i++) {
+    const x = rand() * 51,
+      z = rand() * 51,
+      y = rand() * 21,
+      l = 0.19;
+    drops.push(x, y, z, x + 0.018, y + l, z + 0.012);
   }
-  rainGeo.setAttribute('position', new T.BufferAttribute(rainArray, 3));
-  const rain = new T.Points(
+  rainGeo.setAttribute('position', new T.Float32BufferAttribute(drops, 3));
+  const rain = new T.LineSegments(
     rainGeo,
-    new T.PointsMaterial({ color: '#d9ebef', size: 0.07, transparent: true, opacity: 0.5 }),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { seconds: surface.u.elapsed, wet: surface.u.wetLevel, night: surface.u.darkness },
+      vertexShader: `
+    uniform float seconds;varying float dist;
+    void main(){
+     vec3 origin=modelMatrix[3].xyz;
+     vec3 seed=position;
+     // Wrap both endpoints together at cell boundaries.
+     float tip=float(gl_VertexID%2);
+     vec3 stretch=vec3(.018,.19,.012)*tip;
+     vec3 delta=seed-stretch-vec3(1.37,16.,.66)*seconds-origin;
+     vec3 center=vec3(25.5,10.5,25.5);
+     vec3 uv=mod(delta+center,center*2.)-center+stretch;
+     vec4 eye=modelViewMatrix*vec4(uv,1.);
+     dist=length(eye.xyz);
+     gl_Position=projectionMatrix*eye;
+    }`,
+      fragmentShader: `
+    uniform float wet,night;varying float dist;
+    void main(){
+     float mask=smoothstep(.75,4.,dist)*(1.-smoothstep(8.,23.,dist));
+     gl_FragColor=vec4(.79,.889,1.,wet*mask*(.157-.093*night));
+    }`,
+    }),
   );
   rain.frustumCulled = false;
   scene.add(rain);
@@ -308,6 +387,8 @@ export async function environment(renderer, camera, settings) {
     sun,
     roads,
     asphalt,
+    surface,
+    ground: [asphalt, dirt, marking, landMat, farLand, water, rain],
     update(c, time, settings, dt) {
       hour += (settings.hour - hour) * Math.min(1, dt * 0.7);
       wet += ((settings.weather === 'rain' ? 1 : 0) - wet) * Math.min(1, dt * 0.15);
@@ -320,24 +401,27 @@ export async function environment(renderer, camera, settings) {
       plant.foliage.color.setScalar((0.06 + daylight * 0.81) * (1 - wet * 0.4));
       sun.position.set(c.x + dir.x * 100, c.y + dir.y * 100, c.z + dir.z * 100);
       sun.target.position.set(c.x, c.y, c.z);
-      sun.color.set('#ffbf8b').lerp(new T.Color('#fff3df'), Math.max(0, dir.y));
-      sun.intensity = daylight * (3.25 + dir.y * 0.74) * (1 - wet * 0.9);
-      ambient.intensity = (0.12 + daylight * 1.39) * (1 - wet * 0.19);
-      scene.environmentIntensity = (0.065 + daylight * 0.84) * (1 - wet * 0.3);
-      scene.fog.color.set('#15243a').lerp(new T.Color('#d7dad5'), daylight);
+      sun.color.set('#ff9858').lerp(new T.Color('#fff4e8'), T.MathUtils.smoothstep(dir.y, 0.07, 0.63));
+      ambient.color.set('#7199d4').lerp(new T.Color('#cce2ff'), Math.max(0, dir.y));
+      ambient.groundColor.set('#785748').lerp(new T.Color('#635e50'), Math.max(0, dir.y));
+      sun.intensity = daylight * (4.38 + dir.y * 0.37) * (1 - wet * 0.82);
+      ambient.intensity = (0.12 + daylight * 1.53) * (1 - wet * 0.19);
+      scene.environmentIntensity = (0.108 + daylight * 0.84) * (1 - wet * 0.3);
+      scene.fog.color
+        .set('#15243a')
+        .lerp(
+          new T.Color('#ccac98').lerp(new T.Color('#94abbe'), Math.min(1, Math.max(dir.y, 0) + wet * 0.8)),
+          daylight,
+        );
       scene.fog.density = 0.00168 + wet * 0.0024;
-      asphalt.roughness = 0.78 - wet * 0.59;
-      asphalt.color.setScalar(0.78 - wet * 0.5);
+      asphalt.roughness = 0.735 - wet * 0.29;
+      asphalt.color.setScalar(0.71 - wet * 0.39);
+      surface.u.darkness.value = 1 - T.MathUtils.smoothstep(dir.y, 0.005, 0.23);
+      halos.visible = surface.u.darkness.value > 0.015;
+      surface.u.wetLevel.value = wet;
+      surface.u.elapsed.value = time;
       rain.visible = wet > 0.1;
-      rain.material.opacity = wet * 0.55;
-      rain.position.set(c.x, c.y, c.z);
-      if (rain.visible) {
-        for (let i = 0; i < 500; i++) {
-          rainArray[i * 3 + 1] -= dt * 20;
-          if (rainArray[i * 3 + 1] < 0) rainArray[i * 3 + 1] += 40;
-        }
-        rainGeo.attributes.position.needsUpdate = true;
-      }
+      rain.position.set(c.x, c.y + 3, c.z);
       water.material.roughness = 0.18 + Math.sin(time * 0.4) * 0.03;
       water.position.y = -0.8 + Math.sin(time * 0.35) * 0.1;
       visibleDist = settings.quality === 'low' ? 1 : 2;
@@ -359,6 +443,8 @@ export async function environment(renderer, camera, settings) {
       return { wet, hour, sectors: sectors.size };
     },
     dispose() {
+      lampMap.dispose();
+      surface.dispose();
       promenade.dispose();
       env.dispose();
       obstacles.length = 0;
