@@ -1,12 +1,18 @@
-# ZUPI Horizon 0.6 · Costa de Ámbar
+# ZUPI Horizon 0.7 · Costa de Ámbar
 
 Primera región con conducción individual y salas privadas online desde el catálogo de ZUPI. El proyecto aún necesita más trabajo para alcanzar el realismo y el rendimiento de la propuesta completa.
 
-## Salas privadas · 0.6
+## Ámbar Norte · 0.7
+
+Bajada del Cierzo, Rally del Barranco y Gran Vuelta del Norte se pueden correr en solitario o por código. Las siete pruebas utilizan las mismas puertas en ambos modos. Por la ampliación de coordenadas, las salas de esta versión tienen un prefijo distinto. Todos los pilotos deben actualizar la página. Los datos del garaje y las marcas anteriores conservan sus identificadores.
+
+El mapa dibuja las curvas de nivel a partir del terreno. La vegetación cercana se carga por sectores. En modo individual hay tres itinerarios de tráfico con dos sentidos. Los globos, los veleros y los molinos son elementos ambientales animados localmente. El tráfico no circula en las salas compartidas.
+
+## Salas privadas
 
 1. Abre Horizon desde el catálogo de ZUPI con internet y elige **Online → Crear sala privada**. Envía el código de seis caracteres únicamente a las personas con las que quieres jugar.
 2. El invitado escribe el código en **Online**, pulsa **Unirme** y comunica las cuatro letras o cifras de su solicitud al anfitrión. Comprueba el identificador antes de pulsar **Aceptar**. El anfitrión puede rechazar solicitudes y expulsar pilotos.
-3. Pulsa **Conducir** para explorar. Los demás pilotos se ven en el mundo y en el mapa. El anfitrión elige uno de los cuatro recorridos desde **Online → Iniciar carrera**. La cuenta atrás es común. El reloj sigue en marcha aunque abras el menú. Desde Online también se puede volver al paseo libre.
+3. Pulsa **Conducir** para explorar. Los demás pilotos se ven en el mundo y en el mapa. El anfitrión elige uno de los siete recorridos desde **Online → Iniciar carrera**. La cuenta atrás es común. El reloj sigue en marcha aunque abras el menú. Desde Online también se puede volver al paseo libre.
 4. Si pierdes la conexión, solicita acceso otra vez cuando la sala esté en conducción libre. Si el anfitrión sale, la sesión termina para todos. Al salir se recupera el coche de la partida individual.
 
 Las salas admiten hasta ocho pilotos incluido el anfitrión. Los coches remotos se interpolan, usan una malla simplificada y no chocan entre sí. Se oculta el tráfico local durante la sesión. No hay bots que ocupen las plazas. El anfitrión coordina el clima, los pasos por las puertas y los tiempos de la sala. El progreso individual queda separado. Al carecer de árbitro dedicado, los participantes podrían manipular posiciones. Por ello, las carreras de sala no otorgan premios, XP ni marcas personales.
@@ -69,7 +75,7 @@ W o flecha arriba acelera. S o flecha abajo frena y después da marcha atrás. A
 
 ## Juego y datos
 
-La primera región de 1,6 km por lado tiene límites jugables dentro del mapa. Hay cinco rutas conectadas y cuatro contrarrelojes personales, descubrimientos, XP, créditos virtuales, tres coches, pintura, acabados y mejoras de potencia, neumáticos y frenos. El tráfico sigue un carril y frena ante el jugador. El mapa calcula itinerarios mediante un grafo de carreteras.
+La región se extiende de −1700 a 1700 m en X y de −1810 a 690 m en Z. Hay once rutas conectadas y siete contrarrelojes personales, descubrimientos, XP, créditos virtuales, tres coches, pintura, acabados y mejoras de potencia, neumáticos y frenos. El tráfico sigue un carril y frena ante el jugador. El mapa calcula itinerarios mediante un grafo de carreteras.
 
 El adaptador del catálogo monta el juego en un iframe y transmite las órdenes del mismo origen para pausa, reanudación y cierre. Se conserva la clave local `zupi:g:zupi-horizon:local-driver:v1` con copia de la versión anterior válida. El usuario puede exportar sus datos desde Piloto. Si se restringe el almacenamiento, el juego sigue funcionando sin poder persistir la partida. Borrar los datos locales elimina el progreso. Esta versión no añade servidores, cuentas ni migraciones de base de datos.
 
@@ -89,7 +95,7 @@ En la 0.6 hay 28 pruebas de Node en total. Las cuatro nuevas comprueban códigos
 
 1. Probar rendimiento sostenido en GPU de escritorio y móviles, consumo, entrada táctil y mandos físicos. Validar todas las carreras completas y más casos de colisión, recuperación, compra y recarga.
 2. Mejorar los detalles de ciudad y costa, la vegetación cercana, tráfico, ángulos independientes de retrovisores, precisión de reflejos en pendientes y al girar, interiores y variedad de carrocerías. Los tres vehículos comparten una base de malla. Los árboles no tienen ramas tridimensionales completas.
-3. Profundizar en la simulación física de suspensión, diferencial y neumáticos. Las asistencias son simplificadas. Ampliar circuitos, IA, eventos y modos. El mundo completo de 8 a 16 km² y la flota de más de 30 vehículos siguen pendientes.
+3. Profundizar en la simulación física de suspensión, diferencial y neumáticos. Las asistencias son simplificadas. Ampliar circuitos, IA, eventos y modos. La región cubre 8,5 km². Queda ampliar la flota.
 4. Implementar almacenamiento autenticado por usuario, independiente de la partida local.
 5. Probar ocho dispositivos simultáneos y conexiones entre distintas redes. Añadir salas públicas, reconexión de sesión automática y un servidor dedicado para validar progreso, recompensas y clasificaciones globales.
 

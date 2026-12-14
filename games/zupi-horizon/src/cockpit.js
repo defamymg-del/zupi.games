@@ -129,7 +129,7 @@ export function cockpit({
     g.scale(0.6, 0.6);
     g.translate(-c.x, -c.z);
     g.fillStyle = '#14566a';
-    g.fillRect(-1200, 650, 2400, 860);
+    g.fillRect(-2400, 650, 4800, 860);
     g.lineJoin = 'round';
     g.lineCap = 'round';
     for (let r of roads) {

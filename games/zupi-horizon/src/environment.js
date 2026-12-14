@@ -7,6 +7,7 @@ import { horizon } from './coast.js';
 import { boulevard } from './boulevard.js';
 import { planting } from './planting.js';
 import { reflectionProbe } from './materials.js';
+import { valley } from './valley.js';
 import { height, roads, nearest, TILE, obstacles, POI } from './world.js';
 export async function environment(renderer, camera, settings) {
   const scene = new T.Scene();
@@ -136,6 +137,7 @@ export async function environment(renderer, camera, settings) {
   swell(water, clouds, surface.u.elapsed, surface.u.darkness);
   scene.add(water);
   const promenade = boulevard(scene, economy);
+  const animateValley = valley(scene);
   const sectors = new Map();
   // Bake illumination footprints at the actual lamp positions, then blend them
   // with the road BRDF as daylight fades. No per-lamp shadow maps are needed.
@@ -286,7 +288,11 @@ export async function environment(renderer, camera, settings) {
   for (const p of POI) {
     let x = p.x,
       z = p.z - 16;
-    for (let k = 0; k < 8 && nearest(x, z).distance < 11; k++) z -= 3;
+    for (let k = 0; k < 16 && nearest(x, z).distance < 12; k++) {
+      x = p.x + Math.sin(k * 2.4) * 21;
+      z = p.z + Math.cos(k * 2.4) * 21;
+    }
+    if (nearest(x, z).distance < 12) continue;
     const y = height(x, z);
     label(p.name.toUpperCase(), x, y + 2.19, z, 5.3);
     for (let d of [-1.97, 1.97]) {
@@ -330,20 +336,27 @@ export async function environment(renderer, camera, settings) {
   for (const mesh of staticMeshes) {
     let geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
     geo.applyMatrix4(mesh.matrixWorld);
-    if (!batches.has(mesh.material)) batches.set(mesh.material, []);
-    batches.get(mesh.material).push(geo);
+    const key =
+      mesh.material.uuid +
+      (mesh.geometry.type === 'BoxGeometry'
+        ? ':' + Math.floor(mesh.position.x / 480) + ':' + Math.floor(mesh.position.z / 480)
+        : '');
+    if (!batches.has(key)) batches.set(key, [mesh.material, []]);
+    batches.get(key)[1].push(geo);
     mesh.removeFromParent();
     mesh.geometry.dispose();
   }
-  for (const [mat, geos] of batches) {
+  for (const [mat, geos] of batches.values()) {
     const m = new T.Mesh(mergeGeometries(geos), mat);
     m.receiveShadow = true;
+    m.geometry.computeBoundingSphere();
     m.castShadow = ![asphalt, dirt, marking].includes(mat);
     scene.add(m);
     geos.forEach((g) => g.dispose());
   }
-  const distantGeo = new T.PlaneGeometry(1700, 1700, economy ? 48 : 72, economy ? 48 : 72);
+  const distantGeo = new T.PlaneGeometry(4120, 3200, economy ? 124 : 190, economy ? 96 : 150);
   distantGeo.rotateX(-Math.PI / 2);
+  distantGeo.translate(0, 0, -580);
   const dp = distantGeo.attributes.position;
   for (let i = 0; i < dp.count; i++) {
     let x = dp.getX(i),
@@ -415,6 +428,7 @@ export async function environment(renderer, camera, settings) {
       const daylight = T.MathUtils.smoothstep(dir.y, -0.11, 0.36);
       updateSky(camera, dir, time, wet, daylight);
       promenade.update(time, daylight, c);
+      animateValley(time);
       plant.wind.value = time;
       plant.foliage.color.setScalar((0.06 + daylight * 0.81) * (1 - wet * 0.4));
       sun.position.set(c.x + dir.x * 100, c.y + dir.y * 100, c.z + dir.z * 100);
@@ -447,7 +461,7 @@ export async function environment(renderer, camera, settings) {
         sz = Math.round(c.z / TILE);
       for (let x = sx - visibleDist; x <= sx + visibleDist; x++)
         for (let z = sz - visibleDist; z <= sz + visibleDist; z++) {
-          if (Math.abs(x) > 5 || Math.abs(z) > 5) continue;
+          if (Math.abs(x) > 12 || z < -13 || z > 5) continue;
           if (!sectors.has(x + ',' + z)) sector(x, z);
         }
       for (const [key, g] of sectors) {

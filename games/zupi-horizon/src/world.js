@@ -1,4 +1,4 @@
-export const SIZE = 1600,
+export const SIZE = 3400,
   TILE = 160,
   clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const routes = [
@@ -65,6 +65,103 @@ export const routes = [
       [-80, 580],
       [130, 600],
       [240, 400],
+    ],
+  },
+
+  {
+    name: 'Gran Vuelta del Norte',
+    width: 14,
+    kind: 'asphalt',
+    pts: [
+      [-580, 300],
+      [-881, 407],
+      [-1240, 389],
+      [-1480, 152],
+      [-1460, -240],
+      [-1240, -570],
+      [-1320, -870],
+      [-1500, -1200],
+      [-1320, -1530],
+      [-840, -1640],
+      [-430, -1420],
+      [50, -1510],
+      [490, -1630],
+      [840, -1440],
+      [1260, -1500],
+      [1500, -1250],
+      [1380, -925],
+      [1490, -560],
+      [1520, -70],
+      [1290, 220],
+      [920, 310],
+      [520, 270],
+    ],
+  },
+  {
+    name: 'Bajada del Cierzo',
+    width: 13,
+    kind: 'asphalt',
+    pts: [
+      [840, -1440],
+      [875, -1210],
+      [930, -960],
+      [977, -730],
+      [1100, -480],
+      [985, -270],
+      [760, -285],
+      [510, -170],
+    ],
+  },
+  {
+    name: 'Barranco Rojo',
+    width: 9,
+    kind: 'dirt',
+    pts: [
+      [-1240, -570],
+      [-1100, -810],
+      [-906, -865],
+      [-938, -1120],
+      [-680, -1180],
+      [-590, -980],
+      [-375, -890],
+      [-530, -706],
+      [-735, -570],
+      [-470, -310],
+    ],
+  },
+  {
+    name: 'Paso de las Nubes',
+    width: 11,
+    kind: 'asphalt',
+    pts: [
+      [310, -540],
+      [225, -743],
+      [390, -876],
+      [380, -1100],
+      [145, -1190],
+      [50, -1510],
+    ],
+  },
+  {
+    name: 'Camino de la Vega',
+    width: 10,
+    kind: 'asphalt',
+    pts: [
+      [-840, -1640],
+      [-865, -1390],
+      [-680, -1180],
+      [-338, -1210],
+      [145, -1190],
+    ],
+  },
+  {
+    name: 'Rambla del Este',
+    width: 11,
+    kind: 'asphalt',
+    pts: [
+      [920, 310],
+      [934, 90],
+      [985, -270],
     ],
   },
 ];
@@ -162,7 +259,21 @@ export function rawHeight(x, z) {
   const mountain = 68 * Math.exp(-((x - 210) ** 2 / 160000 + (z + 450) ** 2 / 30000));
   const hills = 4 + 3.2 * Math.sin(x * 0.006) * Math.cos(z * 0.004) + 1.4 * Math.sin(z * 0.019 + x * 0.008);
   const coast = clamp((720 - z) / 130, 0, 1);
-  return (hills + mountain) * coast - 1.6 * (1 - coast);
+  const k = clamp(Math.max(Math.abs(x) - 590, -z - 580) / 430, 0, 1);
+  const relief =
+    k === 0
+      ? 0
+      : k *
+        k *
+        (3 - 2 * k) *
+        (15 +
+          8 * Math.sin(x * 0.006 + z * 0.004) +
+          6 * Math.cos(z * 0.009) +
+          79 * Math.exp(-((z + 1520) ** 2 / 245000)) +
+          91 * Math.exp(-((x - 560) ** 2 / 39000 + (z + 938) ** 2 / 161000)) +
+          72 * Math.exp(-((x - 1330) ** 2 / 48000 + (z + 800) ** 2 / 125000)) +
+          85 * Math.exp(-((x + 1200) ** 2 / 59000 + (z + 1160) ** 2 / 83000)));
+  return (hills + mountain + relief) * coast - 1.6 * (1 - coast);
 }
 // Blend to one grade at junctions, even where the nearest centreline switches.
 const junctions = routes.slice(1).flatMap((r) => [r.pts[0], r.pts.at(-1)]);
@@ -192,6 +303,13 @@ export function rideHeight(x, z) {
 }
 export const obstacles = [];
 export const POI = [
+  { id: 'cierzo', name: 'Alto del Cierzo', x: 840, z: -1440 },
+  { id: 'molinos', name: 'Los Molinos', x: 930, z: -960 },
+  { id: 'rojo', name: 'Barranco Rojo', x: -938, z: -1120 },
+  { id: 'vega', name: 'La Vega', x: -338, z: -1210 },
+  { id: 'calas', name: 'Las Calas', x: -1240, z: 389 },
+  { id: 'lomas', name: 'Lomas del Este', x: 1490, z: -560 },
+  { id: 'nubes', name: 'Paso de las Nubes', x: 390, z: -876 },
   { id: 'festival', name: 'Festival Ámbar', x: -105, z: 430 },
   { id: 'mirador', name: 'Mirador de Sierra Clara', x: 308, z: -540 },
   { id: 'puerto', name: 'Puerto del Sol', x: 120, z: 600 },
@@ -203,6 +321,9 @@ export const events = [
   { id: 'sierra', name: 'Ascenso a Sierra Clara', type: 'sprint', route: 2, reverse: false, reward: 1900 },
   { id: 'rally', name: 'Rally de los Olivos', type: 'sprint', route: 3, reverse: false, reward: 1800 },
   { id: 'port', name: 'Contrarreloj del Puerto', type: 'sprint', route: 4, reverse: false, reward: 1100 },
+  { id: 'cierzo', name: 'Bajada del Cierzo', type: 'sprint', route: 6, reverse: false, reward: 2100 },
+  { id: 'rojo', name: 'Rally del Barranco', type: 'sprint', route: 7, reverse: false, reward: 2700 },
+  { id: 'norte', name: 'Gran Vuelta del Norte', type: 'sprint', route: 5, reverse: false, reward: 5200 },
 ];
 export function graph() {
   let nodes = [],
@@ -210,7 +331,7 @@ export function graph() {
   for (const road of roads) {
     let row = [];
     for (const p of road.pts) {
-      let id = nodes.findIndex((n) => Math.hypot(n.x - p[0], n.z - p[1]) < 2);
+      let id = nodes.findIndex((n) => (n.x - p[0]) ** 2 + (n.z - p[1]) ** 2 < 4);
       if (id < 0) {
         id = nodes.length;
         nodes.push({ x: p[0], z: p[1] });

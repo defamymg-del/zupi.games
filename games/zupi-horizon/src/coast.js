@@ -35,7 +35,7 @@ export function horizon(scene, clouds, economy) {
         dz = Math.cos(a);
       let nx = dx * 4 + layer * 31,
         nz = dz * 4;
-      const seaGap = T.MathUtils.smoothstep(dz, 0.32, 0.78);
+      const seaGap = T.MathUtils.smoothstep(dz, 0.66, 0.97);
       const peak =
         (1 - seaGap) *
         ((layer ? 32 : 53) +
@@ -48,8 +48,8 @@ export function horizon(scene, clouds, economy) {
           noise = f(nx * 5 + t, nz * 5 + t),
           r = 287 + t * 150 + noise * 15 + f(nx * 18, nz * 18 + t * 9) * 7;
         const elevation =
-          -21 * (1 - t) +
-          peak * t +
+          -92 * (1 - t) +
+          (peak - 18*seaGap) * t +
           Math.sin(Math.PI * t) *
             (noise * 15 + f(nx * 12 + t * 2, nz * 12 - t * 2) * 6 + f(nx * 24 + t * 6, nz * 24) * 2.1);
         p.push(dx * r, elevation, dz * r);
@@ -88,8 +88,8 @@ export function horizon(scene, clouds, economy) {
     wet.value = rain;
     ridges.forEach((m, i) => {
       m.position.copy(camera.position);
-      m.position.x -= camera.position.x * (0.064 + 0.073 * i);
-      m.position.z -= camera.position.z * (0.064 + 0.073 * i);
+      m.position.x -= camera.position.x * (0.025 + 0.038 * i);
+      m.position.z -= camera.position.z * (0.025 + 0.038 * i);
       m.position.y -= camera.position.y * 0.18;
       m.material.emissive
         .setRGB(0.17, 0.206, 0.245)

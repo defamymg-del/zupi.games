@@ -197,9 +197,9 @@ export function step(c, input, dt, env = {}) {
       }
     }
   }
-  if (Math.abs(c.x) > 765 || Math.abs(c.z) > 690) {
-    c.x = clamp(c.x, -765, 765);
-    c.z = clamp(c.z, -690, 690);
+  if (Math.abs(c.x) > 1700 || c.z < -1810 || c.z > 690) {
+    c.x = clamp(c.x, -1700, 1700);
+    c.z = clamp(c.z, -1810, 690);
     c.vx *= 0.8;
     c.vz *= 0.8;
   }
