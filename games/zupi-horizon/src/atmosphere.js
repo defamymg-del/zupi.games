@@ -34,6 +34,10 @@ void main(){
  float disc=smoothstep(.99991,.999972,s);
  vec3 sunlight=mix(vec3(1.,.84,.61),vec3(1.,.45,.135),dusk);
  col+=sunlight*(.34*pow(s,9.)+2.55*pow(s,85.)+6.6*pow(s,1024.)+disc*55.)*(1.-density*.79)*(1.-wet*.76);
+ // High cirrus catches a warmer light than the lower layer.
+ float streak=texture2D(clouds,p*vec2(.73,3.8)+time*.00024).r;
+ col+=mix(vec3(.26,.26,.23),vec3(.54,.235,.093),dusk)*smoothstep(.49,.67,streak)
+     *smoothstep(.035,.22,h)*(1.-density)*(1.-wet);
  vec3 night=vec3(.003,.009,.028)+vec3(.042,.068,.094)*exp(-h*7.);
  vec2 stars=n.xz/(h+.65)*420.;
  float cell=fract(sin(dot(floor(stars),vec2(127.1,311.7)))*43758.54);
@@ -88,7 +92,14 @@ export function stratify(mat, clouds, sun, wet, layer) {
    float forest=texture2D(stones,canopy*.028).r;
    float tufts=fract(sin(dot(floor(canopy),vec2(21.33,71.72)))*4375.32);
    base*=1.-smoothstep(.43,.62,forest)*(.23+.47*tufts)*(1.-smoothstep(.64,.93,altitude));
-   float fade=clamp(.35+.33*farLayer+.49*exp(-altitude*6.)+.16*raininess,.14,.95);
+   // Broken sunlit scarps above the tree line and mist caught in the valleys.
+   float ridge=texture2D(stones,rock*vec2(12.,.98)+vec2(strata*.23,erosion*.43)).r;
+   float cliff=smoothstep(.49,.74,altitude+.35*(ridge-.48)+slope*.15);
+   float veins=smoothstep(.35,.68,ridge+.12*seam);
+   vec3 quartz=vec3(.48,.41,.32)*(.25+.75*veins)*(.43+1.25*lit);
+   base=mix(base,quartz,cliff*.72*(1.-raininess*.48));
+   float floorMist=exp(-max(0.,altitude+.19*(erosion-.5))*6.);
+   float fade=clamp(.23+.32*farLayer+.61*floorMist+.18*raininess,.14,.95);
    outgoingLight=mix(vec3(.006,.012,.022),mix(base,haze,fade),sunlight);
    #include <opaque_fragment>`,
       );
