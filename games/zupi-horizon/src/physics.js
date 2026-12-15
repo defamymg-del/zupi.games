@@ -10,7 +10,7 @@ export const cars = [
     power: 230,
     drive: 'RWD',
     grip: 1.04,
-    color: '#e65735',
+    color: '#ff721b',
     redline: 7800,
   },
   {

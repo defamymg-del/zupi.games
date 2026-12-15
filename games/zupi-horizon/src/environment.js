@@ -5,7 +5,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { horizon } from './coast.js';
 import { boulevard } from './boulevard.js';
-import { planting } from './planting.js';
+import { planting, woodland } from './planting.js';
 import { reflectionProbe } from './materials.js';
 import { valley } from './valley.js';
 import { height, roads, nearest, TILE, obstacles, POI } from './world.js';
@@ -29,7 +29,7 @@ export async function environment(renderer, camera, settings) {
     }),
   );
   groundMap.repeat.set(29, 29);
-  const plant = planting(trees),
+  const plant = planting(trees, economy),
     updateSky = horizon(scene, clouds, economy);
   const env = reflectionProbe();
   scene.environment = env;
@@ -198,7 +198,8 @@ export async function environment(renderer, camera, settings) {
         h = height(x, z);
       pos.setXYZ(i, x, h - 0.082 * T.MathUtils.smoothstep(12 - nearest(x, z).distance, 1, 6), z);
       let c = new T.Color(z > 640 ? '#fff1c8' : h > 35 ? '#c1ab90' : '#e1e2bd');
-      let noise = Math.sin(x * 0.17 + z * 0.13) * 0.042 + Math.sin(z * 0.093) * 0.061;
+      let noise =
+        Math.sin(x * 0.17 + z * 0.13) * 0.042 + Math.sin(z * 0.093 + Math.cos(x * 0.043) * 1.6) * 0.032;
       c.offsetHSL(0, 0, noise);
       cols.push(c.r, c.g, c.b);
     }
@@ -364,6 +365,7 @@ export async function environment(renderer, camera, settings) {
     dp.setY(i, height(x, z) - 1.5);
   }
   distantGeo.computeVertexNormals();
+  const updateForest = woodland(scene, trees, economy);
   const farLand = new T.Mesh(distantGeo, new T.MeshLambertMaterial({ color: '#7a7a4c' }));
   farLand.receiveShadow = true;
   scene.add(farLand);
@@ -424,30 +426,32 @@ export async function environment(renderer, camera, settings) {
       hour += (settings.hour - hour) * Math.min(1, dt * 0.7);
       wet += ((settings.weather === 'rain' ? 1 : 0) - wet) * Math.min(1, dt * 0.15);
       const phi = ((hour - 6) / 12) * Math.PI,
-        dir = new T.Vector3(-Math.cos(phi) * 0.81, Math.sin(phi), -0.43).normalize();
+        dir = new T.Vector3(-Math.cos(phi) * 0.46, Math.sin(phi), -Math.cos(phi) * 0.89 + 0.08).normalize();
       const daylight = T.MathUtils.smoothstep(dir.y, -0.11, 0.36);
       updateSky(camera, dir, time, wet, daylight);
       promenade.update(time, daylight, c);
       animateValley(time);
       plant.wind.value = time;
+      updateForest(0.055 + 0.89 * daylight * (1 - wet * 0.5), settings.quality === 'low');
       plant.foliage.color.setScalar((0.06 + daylight * 0.81) * (1 - wet * 0.4));
       sun.position.set(c.x + dir.x * 100, c.y + dir.y * 100, c.z + dir.z * 100);
       sun.target.position.set(c.x, c.y, c.z);
       sun.color.set('#ff9858').lerp(new T.Color('#fff4e8'), T.MathUtils.smoothstep(dir.y, 0.07, 0.63));
       ambient.color.set('#7199d4').lerp(new T.Color('#cce2ff'), Math.max(0, dir.y));
       ambient.groundColor.set('#785748').lerp(new T.Color('#635e50'), Math.max(0, dir.y));
-      sun.intensity = daylight * (4.38 + dir.y * 0.37) * (1 - wet * 0.82);
-      ambient.intensity = (0.12 + daylight * 1.53) * (1 - wet * 0.19);
+      sun.intensity = daylight * (5.24 + dir.y * 0.37) * (1 - wet * 0.82);
+      ambient.intensity = (0.12 + daylight * 1.24) * (1 - wet * 0.19);
       scene.environmentIntensity = (0.108 + daylight * 0.84) * (1 - wet * 0.3);
       scene.fog.color
         .set('#15243a')
         .lerp(
-          new T.Color('#ccac98').lerp(new T.Color('#94abbe'), Math.min(1, Math.max(dir.y, 0) + wet * 0.8)),
+          new T.Color('#ccac98').lerp(new T.Color('#acbed1'), Math.min(1, Math.max(dir.y, 0) + wet * 0.8)),
           daylight,
         );
-      scene.fog.density = 0.00168 + wet * 0.0024;
-      asphalt.roughness = 0.735 - wet * 0.29;
-      asphalt.color.setScalar(0.71 - wet * 0.39);
+      scene.fog.density = 0.00138 + wet * 0.0024;
+      asphalt.roughness = 0.64 - wet * 0.21;
+      asphalt.color.setRGB(0.86, 0.785, 0.716).multiplyScalar(1 - wet * 0.51);
+      surface.u.sunDir.value.copy(dir);
       surface.u.darkness.value = 1 - T.MathUtils.smoothstep(dir.y, 0.005, 0.23);
       halos.visible = surface.u.darkness.value > 0.015;
       surface.u.wetLevel.value = wet;

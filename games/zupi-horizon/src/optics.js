@@ -32,6 +32,7 @@ function aggregate() {
 export function roadFinish(mat, clouds) {
   const detail = aggregate();
   const u = {
+    sunDir: { value: new T.Vector3() },
     darkness: { value: 0 },
     lampMap: { value: null },
     wetLevel: { value: 0 },
@@ -55,7 +56,7 @@ export function roadFinish(mat, clouds) {
     shader.fragmentShader =
       `
    varying vec3 pavement;
-   uniform sampler2D grit,pools,mirrorFrame,lampMap,raceGrid;uniform float darkness;
+   uniform sampler2D grit,pools,mirrorFrame,lampMap,raceGrid;uniform float darkness; uniform vec3 sunDir;
    uniform mat4 mirrorVP;
    uniform vec4 plane;
    uniform float wetLevel,elapsed,mirrorOn;
@@ -73,7 +74,7 @@ export function roadFinish(mat, clouds) {
     float mask=texture2D(pools,p*vec2(.027,.043)).r*.75+weather*.25;
     float puddle=smoothstep(.43,.58,mask+.025*(chips.b-.5))*wetLevel;
     float grain=(chips.b-.48)*detailFade;
-    float albedo=1.+grain*.61+(weather-.5)*.48;
+    float albedo=1.+grain*.39+(weather-.5)*.36;
     vec2 gridUV=vec2(.5+(p.y-420.-.029*(p.x+100.))/16.,(-p.x-50.)/64.);
     vec3 inlay=texture2D(raceGrid,clamp(gridUV,.0,1.)).rgb;
     inlay*=smoothstep(.0,.018,min(gridUV.y,1.-gridUV.y));
@@ -83,7 +84,9 @@ export function roadFinish(mat, clouds) {
     diffuseColor.rgb=mix(diffuseColor.rgb,pigment,stripe)*(1.-.53*inlay.b);
     float wheel=abs(abs(vMapUv.x-.5)-.25)-.071;
     float roll=exp(-2650.*wheel*wheel)*(.65+.35*weather);
-    diffuseColor.rgb*=albedo*(1.-puddle*.33);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.192,.164,.145),.14*(1.-wetLevel));
+    diffuseColor.rgb*=albedo*(1.-puddle*.33)*(1.-roll*.09);
+
    `,
         )
         .replace(
@@ -97,13 +100,21 @@ export function roadFinish(mat, clouds) {
           '#include <normal_fragment_maps>',
           `
     #include <normal_fragment_maps>
-    vec2 bump=(chips.xy-.5)*(.254-.219*puddle)*detailFade;
+    vec2 bump=(chips.xy-.5)*(.143-.118*puddle)*detailFade;
     normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
    `,
         )
         .replace(
           '#include <opaque_fragment>',
           `
+    vec3 eyeDir=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+    vec3 bounced=reflect(-eyeDir,inverseTransformDirection(normal,viewMatrix));
+    float lobe=pow(max(0.,dot(bounced,sunDir)),10.);
+    float grazing=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.);
+    float glow=(.015+.45*lobe)*grazing*(1.-wetLevel)*smoothstep(.0,.32,sunDir.y);
+    outgoingLight+=vec3(1.,.84,.64)*glow*(.85+.22*weather)*smoothstep(.07,.34,dot(outgoingLight,vec3(.33)));
+    float horizonWear=smoothstep(9.,68.,dist);
+    outgoingLight*=1.-horizonWear*.58*(1.-wetLevel);
     vec2 district=vec2(pavement.x/400.+.5,(pavement.z-410.)/100.+.5);
     float lamp=texture2D(lampMap,clamp(district,vec2(.0),vec2(1.))).r;
     outgoingLight+=darkness*vec3(1.,.724,.38)*lamp*(diffuseColor.rgb*2.22+.012);
@@ -237,7 +248,7 @@ function carFinish(mat, probe, glass) {
      float fres=pow(1.-clamp(dot(glance,normal),0.,1.),4.);
      float clear=${glass ? '1.' : '1.-smoothstep(.22,.68,roughnessFactor)'};
      vec3 nearColour=textureCube(localSky,worldRay).rgb;
-     float strength=localWeight*clear*${glass ? '(.33+.38*fres)' : '(.115+.53*fres)'};
+     float strength=localWeight*clear*${glass ? '(.42+.40*fres)' : '(.15+.55*fres)'};
      float fleck=(finish.b-.5)*fade*clear;
      outgoingLight*=1.+fleck*.38;
      outgoingLight=outgoingLight*(1.-strength*.7)+nearColour*strength*1.3;

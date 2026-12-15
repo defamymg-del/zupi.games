@@ -81,10 +81,14 @@ export function stratify(mat, clouds, sun, wet, layer) {
    float toward=max(dot(normalize(crag),skySun),0.);
    float lit=clamp(dot(inverseTransformDirection(normal,viewMatrix),skySun)*.76+.15,0.,1.);
    base*=vec3(.30,.39,.66)+vec3(1.36,1.06,.78)*lit;
-   vec3 haze=mix(vec3(.19,.274,.38),vec3(.34,.244,.21),dusk);
+   vec3 haze=mix(vec3(.235,.331,.462),vec3(.34,.244,.21),dusk);
    haze+=pow(toward,5.)*mix(vec3(.23,.265,.29),vec3(1.45,.515,.164),dusk);
    haze=mix(haze,vec3(.245,.31,.38),raininess*.81);
-   float fade=clamp(.195+.345*farLayer+.49*exp(-altitude*6.)+.16*raininess,.14,.95);
+   vec2 canopy=vec2(rock.x*64.,crag.y*.55);
+   float forest=texture2D(stones,canopy*.028).r;
+   float tufts=fract(sin(dot(floor(canopy),vec2(21.33,71.72)))*4375.32);
+   base*=1.-smoothstep(.43,.62,forest)*(.23+.47*tufts)*(1.-smoothstep(.64,.93,altitude));
+   float fade=clamp(.35+.33*farLayer+.49*exp(-altitude*6.)+.16*raininess,.14,.95);
    outgoingLight=mix(vec3(.006,.012,.022),mix(base,haze,fade),sunlight);
    #include <opaque_fragment>`,
       );

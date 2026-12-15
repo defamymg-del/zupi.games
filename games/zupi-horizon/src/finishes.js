@@ -85,6 +85,10 @@ export function verge(mat, clouds, earth) {
      float dunes=smoothstep(632.,655.,land.z+14.*(m-.5));
      float bare=smoothstep(.625,.85,m*.63+.37*div);
      vec3 meadow=mix(nearGrass,broad,.16+.52*m)*mix(vec3(.83,.99,.68),vec3(1.38,1.11,1.),div);
+     float fields=texture2D(groundVariation,ground*.0036).r;
+     float tract=smoothstep(.39,.61,fields+.25*(m-.5));
+     float rows=sin(dot(ground,vec2(.45,1.23))+4.*div+9.*fields)*.5+.5;
+     meadow*=mix(vec3(.69,.98,.79),vec3(1.48,1.31,.84),tract)*(.95+.09*rows);
      diffuseColor.rgb*=mix(meadow,mix(dirt,vec3(.69,.53,.32),dunes*.63),max(bare*.83,dunes));
    `,
       );
