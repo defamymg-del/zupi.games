@@ -6,7 +6,7 @@ import { Sky } from './sky.js';
 import { Post } from './post.js';
 import * as SET from './sets.js';
 import { buildShots } from './shots.js';
-const q = new URLSearchParams(location.search), W = +(q.get('w') || 960), H = Math.round(W * 9 / 16), FPS = 24;
+const q = new URLSearchParams(location.search), W = +(q.get('w') || 960), H = Math.round(W * 9 / 16), FPS = +(q.get('fps') || 60), MFPS = 24;
 let K, shots, post, scene, cam, R;
 async function init() {
   for (const w of [700, 800, 900]) { const f = new FontFace(FONT, `url(/node_modules/@fontsource/montserrat/files/montserrat-latin-${w}-normal.woff2)`, { weight: w }); await f.load(); document.fonts.add(f); }
@@ -26,7 +26,7 @@ async function init() {
   for (const o of [crowd.group, nilo.group, town.G, room, foot, arena, stage, kiosk, hammer, F.m, ...F.lights, C.m, ...cars, ramp, mic, tags.admin, tags.vecino, ...checks, ...boards, stick, cub, ringM, ...lamps]) scene.add(o);
   let nb = [0, 0, 0, 0], ns = 0;
   K = { crowd, nilo, town, room, foot, arena, stage, kiosk, hammer, cars, ramp, mic,
-    put: (c, x, y, z, yaw, p, P) => crowd.put(c, P || parts(x, y, z, yaw, p)), niloPut: (P, m, b) => nilo.put(P, m, b), mouth: (G) => mouth.m[Math.round(G * FPS)] || 0, env: (G) => mouth.e[Math.round(G * FPS)] || 0,
+    put: (c, x, y, z, yaw, p, P) => crowd.put(c, P || parts(x, y, z, yaw, p)), niloPut: (P, m, b) => nilo.put(P, m, b), mouth: (G) => mouth.m[Math.floor(G * MFPS + .01)] || 0, env: (G) => mouth.e[Math.floor(G * MFPS + .01)] || 0,
     check: (i, x, y, z, s) => { const m = checks[i]; m.visible = true; m.position.set(x, y, z); m.scale.setScalar(s); m.quaternion.copy(cam.quaternion); }, tag: (k, x, y, z, s = 1) => { const m = tags[k]; m.visible = true; m.position.set(x, y, z); m.scale.setScalar(s); m.quaternion.copy(cam.quaternion); },
     board: (d, x, y, z, yaw, rz) => { if (nb[d] >= 90) return; const b = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, yaw, rz, 'YXZ')), new T.Vector3(1, 1, 1)); boards[d].setMatrixAt(nb[d]++, b.clone().multiply(new T.Matrix4().makeTranslation(0, 1.5, 0))); stick.setMatrixAt(ns++, b.multiply(new T.Matrix4().makeTranslation(0, -.4, 0))); },
     confetti: (t, b, n) => { C.m.visible = n > 0; C.update(t, b, 1, n); }, fw: (t, l) => { F.m.visible = true; F.lights.forEach((l) => l.visible = true); F.update(t, l); }, lampsOn: (l) => l.forEach((a, i) => { lamps[i].visible = true; lamps[i].position.set(a[0], a[1], a[2]); lamps[i].color.set(a[3]); lamps[i].intensity = a[4]; }),
