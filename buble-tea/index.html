@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buble Tea</title>
+<meta name="claude:search" content="Tienda interactiva de té de burbujas (bubble tea) llamada Buble Tea. Arrastras para cambiar entre matcha, fresa, cacao y arándano mientras el vaso gira, eliges tamaño, leche y extras, y el vaso vuela a la bolsa con una hora de recogida. Colores planos vivos, fruta y salpicaduras de leche en 3D. Pedidos de demostración.">
+<meta name="description" content="Arrastra para cambiar de sabor, monta tu té de burbujas y mira cómo vuela a la bolsa.">
+<meta name="theme-color" content="#C6DB72">
+<link rel="preload" href="fuentes/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="fondo" aria-hidden="true"></canvas>
+<div id="rotulos" aria-hidden="true"></div>
+<canvas id="escena" aria-hidden="true"></canvas>
+<div id="tacto"></div>
+
+<header>
+  <h1>Buble Tea</h1>
+  <button id="ver-bolsa" type="button">Bolsa <b id="cuenta">0</b></button>
+</header>
+
+<main id="portada">
+  <div id="ficha">
+    <p id="texto">Matcha batido, leche fría y perlas de tapioca.</p>
+    <p id="precio">4,60 €</p>
+  </div>
+  <div id="sabores">
+    <input id="mando" type="range" min="0" max="3" step="0.001" value="0" aria-label="Sabor">
+    <div id="nombres"></div>
+  </div>
+  <button id="pedir" type="button">Pedir</button>
+</main>
+
+<aside id="panel" aria-labelledby="titulo" inert>
+  <button id="cerrar" type="button" aria-label="Cerrar">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+  </button>
+  <form id="opciones">
+    <h2 id="titulo">Tu matcha</h2>
+    <fieldset id="tamano"><legend>Tamaño</legend><div></div></fieldset>
+    <fieldset id="leche"><legend>Leche</legend><div></div></fieldset>
+    <fieldset id="extras"><legend>Extras</legend><div></div></fieldset>
+    <button id="anadir" type="submit"><span>Añadir a la bolsa</span><b id="total"></b></button>
+  </form>
+  <section id="bolsa" hidden>
+    <div id="hora" role="status"><span>Recogida a las</span><strong></strong></div>
+    <h2 id="titulo-bolsa" tabindex="-1">Tu bolsa</h2>
+    <ul id="lista"></ul>
+    <p id="suma"><span>Total</span><b></b></p>
+    <button id="otra" type="button">Pedir otra bebida</button>
+    <p id="nota">Es una demostración: no se cobra ni se envía ningún pedido.</p>
+  </section>
+</aside>
+<p id="carga" role="status">Preparando el vaso</p>
+<script src="app.js"></script>
+</body>
+</html>
