@@ -4,15 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buble Tea</title>
-<meta name="claude:search" content="Tienda interactiva de té de burbujas (bubble tea) llamada Buble Tea. Arrastras para cambiar entre matcha, fresa, cacao y arándano mientras el vaso gira, eliges tamaño, leche y extras, y el vaso vuela a la bolsa con una hora de recogida. Colores planos vivos, fruta y salpicaduras de leche en 3D. Pedidos de demostración.">
+<meta name="claude:search" content="Tienda interactiva de té de burbujas (bubble tea) llamada Buble Tea. Arrastras para cambiar entre matcha, fresa, cacao y arándano mientras una ola de leche trae el color nuevo, eliges tamaño, leche y extras, y el vaso vuela a la bolsa con una hora de recogida. Colores planos vivos, fruta y salpicaduras de leche en 3D. Pedidos de demostración.">
 <meta name="description" content="Arrastra para cambiar de sabor, monta tu té de burbujas y mira cómo vuela a la bolsa.">
 <meta name="theme-color" content="#C6DB72">
 <link rel="preload" href="fuentes/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/dif.webp" as="fetch" crossorigin>
 <link rel="stylesheet" href="estilo.css">
+<link rel="canonical" href="https://zupi.games/buble-tea/">
+<meta property="og:title" content="Buble Tea">
+<meta property="og:description" content="Arrastra para cambiar de sabor, monta tu té de burbujas y mira cómo vuela a la bolsa.">
+<meta property="og:image" content="https://zupi.games/buble-tea/img/portada.jpg">
+<meta property="og:url" content="https://zupi.games/buble-tea/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%232a120a'/%3E%3Ccircle cx='11' cy='10' r='3.5' fill='%23fff'/%3E%3C/svg%3E">
 </head>
 <body>
-<canvas id="fondo" aria-hidden="true"></canvas>
-<div id="rotulos" aria-hidden="true"></div>
 <canvas id="escena" aria-hidden="true"></canvas>
 <div id="tacto"></div>
 
